@@ -1,0 +1,127 @@
+<!doctype html><html><head><meta charset="utf-8"><link rel="stylesheet" href="common.css">
+<style>
+.a { background: #f6faf9; color: #172322; }
+.a .status { color: #172322; }
+.big { font-size: 30px; font-weight: 500; padding: 10px 20px 2px; }
+.devchip { margin: 4px 20px 14px; display: inline-flex; gap: 6px; align-items: center; background: #cdeae6; color: #0b3b36; border-radius: 10px; padding: 6px 12px; font-size: 12.5px; }
+.tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding: 0 16px; }
+.tile { border-radius: 22px; padding: 12px 14px; height: 108px; position: relative; }
+.tile .ic { font-size: 18px; }
+.tile .v { font-size: 24px; font-weight: 500; margin-top: 2px; }
+.tile .l { font-size: 11.5px; opacity: .75; }
+.tile svg { position: absolute; right: 14px; top: 16px; width: 64px; }
+.t1 { background: #d7f0e0; } .t2 { background: #dde3ff; } .t3 { background: #ffe3cf; } .t4 { background: #f2dcf3; }
+.secttl { font-size: 13px; font-weight: 600; color: #3c6a64; padding: 18px 22px 6px; letter-spacing: .4px; }
+.sect { display: flex; align-items: center; gap: 14px; background: #fff; margin: 0 16px 8px; border-radius: 18px; padding: 12px 14px; }
+.sect .bub { width: 38px; height: 38px; border-radius: 12px; display: grid; place-items: center; font-size: 18px; background: #e3f1ee; }
+.sect b { font-size: 14.5px; font-weight: 500; display: block; }
+.sect span { font-size: 12px; color: #5a6b69; }
+.sect .chev { margin-left: auto; color: #8aa; font-size: 20px; }
+.nav { height: 72px; background: #e8f2f0; display: flex; justify-content: space-around; align-items: center; flex: none; }
+.nav div { text-align: center; font-size: 11px; color: #3a4a48; }
+.nav .i { width: 56px; height: 30px; border-radius: 16px; display: grid; place-items: center; font-size: 17px; margin: 0 auto 3px; }
+.nav .on .i { background: #b9e5dd; } .nav .on { font-weight: 600; color: #0b3b36; }
+.appbar { display: flex; align-items: center; gap: 12px; padding: 8px 14px; font-size: 20px; }
+.appbar .t { flex: 1; font-size: 21px; }
+.search { margin: 4px 14px 6px; background: #e3efed; border-radius: 28px; height: 50px; display: flex; align-items: center; padding: 0 8px 0 16px; gap: 6px; font-size: 15px; }
+.search .q { flex: 1; } .search .cnt { font-size: 12px; color: #355; background: #fff; border-radius: 10px; padding: 3px 8px; }
+.search .btn { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; font-size: 13px; color: #244; }
+.chips { display: flex; gap: 8px; padding: 2px 14px 8px; }
+.chip { border: 1px solid #9bb; border-radius: 8px; padding: 4px 10px; font-size: 12px; }
+.chip.on { background: #cdeae6; border-color: #cdeae6; font-weight: 600; }
+.card { background: #fff; border-radius: 20px; margin: 0 14px 10px; overflow: hidden; }
+.card .hd { display: flex; align-items: center; padding: 12px 14px; font-size: 15px; font-weight: 500; gap: 10px; }
+.card .hd .badge { margin-left: auto; font-size: 11px; background: #e3f1ee; color: #2c5c56; padding: 2px 8px; border-radius: 10px; }
+.kv { display: flex; padding: 9px 14px; border-top: 1px solid #eef3f2; font-size: 13.5px; gap: 8px; }
+.kv .k { color: #44585a; flex: 1; } .kv .vv { font-family: Menlo, monospace; font-size: 12.5px; color: #0f3d4a; text-align: right; }
+.kv.exp { background: #f1f8f7; flex-direction: column; }
+.kv.exp .det { font-size: 11.5px; color: #5a6b69; font-family: Menlo, monospace; line-height: 1.5; }
+.meter { height: 8px; border-radius: 4px; background: #e2ebea; margin: 4px 14px 12px; overflow: hidden; }
+.meter i { display: block; height: 100%; width: 76%; background: linear-gradient(90deg, #26a69a, #5c6bc0); }
+.fab { position: absolute; right: 18px; bottom: 16px; background: #b9e5dd; border-radius: 18px; padding: 16px 20px; font-size: 14px; font-weight: 600; box-shadow: 0 4px 10px rgba(0,0,0,.15); }
+.stat3 { display: grid; grid-template-columns: repeat(3,1fr); gap: 8px; padding: 0 14px 10px; }
+.stat3 div { background: #fff; border-radius: 16px; padding: 10px; font-size: 11px; color: #567; }
+.stat3 b { display: block; font-size: 19px; color: #172322; font-weight: 500; }
+</style></head><body>
+<h1>Option A — "Material You Dashboard"</h1>
+<div class="sub">Light Material 3, dynamic color (teal shown), rounded tonal cards, live tiles on Home, bottom nav. Dark theme follows the system setting.</div>
+<div class="row-of">
+
+<!-- Phone 1: Home -->
+<div><div class="phone a"><div class="status"><span>9:41</span><span>▾ ▴ 87%</span></div><div class="screen">
+  <div class="big">DevPages</div>
+  <div class="devchip">📱 Galaxy Tab S9 FE · Android 16 · API 36</div>
+  <div class="tiles">
+    <div class="tile t1"><div class="ic">🔋</div><div class="v">87%</div><div class="l">Battery · 31.2 °C</div>
+      <svg width="70" height="26"><polyline fill="none" stroke="#2e7d32" stroke-width="2.5" points="0,20 10,18 20,19 30,14 40,12 50,9 60,7 70,5"/></svg></div>
+    <div class="tile t2"><div class="ic">🧠</div><div class="v">4.3 GB</div><div class="l">of 5.7 GB RAM used</div>
+      <svg width="70" height="26"><polyline fill="none" stroke="#3949ab" stroke-width="2.5" points="0,14 10,10 20,16 30,8 40,12 50,6 60,11 70,9"/></svg></div>
+    <div class="tile t3"><div class="ic">📡</div><div class="v">-52 dBm</div><div class="l">Wi-Fi 6 · 5 GHz</div>
+      <svg width="70" height="26"><polyline fill="none" stroke="#e65100" stroke-width="2.5" points="0,10 10,12 20,9 30,13 40,11 50,8 60,10 70,9"/></svg></div>
+    <div class="tile t4"><div class="ic">📍</div><div class="v">± 4 m</div><div class="l">GPS fix · 14 sats</div>
+      <svg width="70" height="26"><circle cx="48" cy="13" r="11" fill="none" stroke="#8e24aa" stroke-width="2"/><circle cx="48" cy="13" r="3" fill="#8e24aa"/></svg></div>
+  </div>
+  <div class="secttl">EXPLORE</div>
+  <div class="sect"><div class="bub">📱</div><div><b>Device</b><span>Build · System · Properties · Display</span></div><div class="chev">›</div></div>
+  <div class="sect"><div class="bub">⚙️</div><div><b>Hardware</b><span>Sensors · GPS · Battery · Camera</span></div><div class="chev">›</div></div>
+  <div class="sect"><div class="bub">🌐</div><div><b>Network</b><span>Connectivity · Connections</span></div><div class="chev">›</div></div>
+  <div class="sect"><div class="bub">🧪</div><div><b>Lab</b><span>Touch · Timers · Sensor scope · GPS</span></div><div class="chev">›</div></div>
+</div>
+<div class="nav"><div class="on"><div class="i">🏠</div>Home</div><div><div class="i">📱</div>Device</div><div><div class="i">⚙️</div>Hardware</div><div><div class="i">🌐</div>Network</div><div><div class="i">🧪</div>Lab</div></div>
+<div class="gesture"></div></div><div class="cap">Home — live tiles + section list</div></div>
+
+<!-- Phone 2: System with search -->
+<div><div class="phone a"><div class="status"><span>9:41</span><span>▾ ▴ 87%</span></div><div class="screen">
+  <div class="appbar"><span>←</span><span class="t">System</span><span>⤴</span><span>⋮</span></div>
+  <div class="search"><span>🔍</span><span class="q">mem</span><span class="cnt">2 / 7</span><span class="btn">▲</span><span class="btn">▼</span></div>
+  <div class="chips"><span class="chip on">Aa</span><span class="chip">.*</span><span class="chip on">Hide non-matches</span></div>
+  <div class="card"><div class="hd">🧠 <span><mark>Mem</mark>ory</span><span class="badge">5 matches</span></div>
+    <div class="meter"><i></i></div>
+    <div class="kv"><span class="k"><mark>Mem</mark> installed</span><span class="vv">5,704.5 MB</span></div>
+    <div class="kv exp"><div style="display:flex"><span class="k"><mark class="cur">Mem</mark> available ▾</span><span class="vv">1,395.4 MB</span></div>
+      <div class="det">ActivityManager.MemoryInfo.availMem<br>threshold 216 MB · lowMemory=false<br>Tap ⓘ for raw /proc/meminfo</div></div>
+    <div class="kv"><span class="k">Heap (this app)</span><span class="vv">47.2 MB</span></div>
+    <div class="kv"><span class="k">Heap max (large)</span><span class="vv">512 MB</span></div>
+    <div class="kv"><span class="k">Low <mark>mem</mark> threshold</span><span class="vv">216 MB</span></div>
+  </div>
+  <div class="card"><div class="hd">🖥️ Graphics<span class="badge">1 match</span></div>
+    <div class="kv"><span class="k">GPU <mark>mem</mark>ory</span><span class="vv">shared</span></div></div>
+  <div class="card"><div class="hd">🌍 Locale &amp; Time<span class="badge" style="background:#eee;color:#888">0</span></div></div>
+</div>
+<div class="nav"><div><div class="i">🏠</div>Home</div><div class="on"><div class="i">📱</div>Device</div><div><div class="i">⚙️</div>Hardware</div><div><div class="i">🌐</div>Network</div><div><div class="i">🧪</div>Lab</div></div>
+<div class="gesture"></div></div><div class="cap">Data page — search, highlight, auto-expand, inline detail</div></div>
+
+<!-- Phone 3: GPS lab -->
+<div><div class="phone a"><div class="status"><span>9:41</span><span>▾ ▴ 87%</span></div><div class="screen">
+  <div class="appbar"><span>←</span><span class="t">GPS tracker</span><span style="font-size:12px;background:#d7f0e0;color:#1b5e20;padding:3px 8px;border-radius:8px">● LIVE</span></div>
+  <div class="card" style="padding:12px 0 6px">
+    <svg width="332" height="230" viewBox="0 0 332 230">
+      <g transform="translate(166,115)" fill="none" stroke="#b7cfcb">
+        <circle r="105"/><circle r="70"/><circle r="35"/><line x1="-105" x2="105"/><line y1="-105" y2="105"/></g>
+      <g font-size="10" fill="#6a8">
+        <text x="162" y="8">N</text><text x="273" y="119">E</text></g>
+      <g font-size="9" fill="#fff" text-anchor="middle">
+        <circle cx="120" cy="60" r="9" fill="#2e7d32"/><text x="120" y="63">G3</text>
+        <circle cx="210" cy="80" r="9" fill="#2e7d32"/><text x="210" y="83">G7</text>
+        <circle cx="180" cy="150" r="9" fill="#1565c0"/><text x="180" y="153">E1</text>
+        <circle cx="95" cy="140" r="9" fill="#2e7d32"/><text x="95" y="143">G12</text>
+        <circle cx="240" cy="160" r="9" fill="#c62828"/><text x="240" y="163">R4</text>
+        <circle cx="150" cy="30" r="9" fill="#1565c0"/><text x="150" y="33">E9</text>
+        <circle cx="70" cy="95" r="9" fill="#9e9e9e"/><text x="70" y="98">C2</text>
+        <circle cx="260" cy="110" r="9" fill="#9e9e9e"/><text x="260" y="113">G21</text></g>
+    </svg>
+    <div style="font-size:11px;color:#678;text-align:center">● GPS ● Galileo ● GLONASS ● not used</div>
+  </div>
+  <div class="stat3"><div>Accuracy<b>± 4 m</b></div><div>Used / seen<b>14 / 22</b></div><div>Speed<b>1.3 m/s</b></div></div>
+  <div class="card">
+    <div class="kv"><span class="k">Latitude</span><span class="vv">42.7654 N</span></div>
+    <div class="kv"><span class="k">Longitude</span><span class="vv">71.2211 W</span></div>
+    <div class="kv"><span class="k">Altitude</span><span class="vv">61.0 m</span></div>
+    <div class="kv"><span class="k">Bearing</span><span class="vv">274°</span></div>
+  </div>
+  <div class="fab">⏸ Pause</div>
+</div>
+<div class="nav"><div><div class="i">🏠</div>Home</div><div><div class="i">📱</div>Device</div><div><div class="i">⚙️</div>Hardware</div><div><div class="i">🌐</div>Network</div><div class="on"><div class="i">🧪</div>Lab</div></div>
+<div class="gesture"></div></div><div class="cap">Lab demo — satellite sky plot, live stats, pause</div></div>
+
+</div></body></html>

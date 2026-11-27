@@ -1,0 +1,97 @@
+<!doctype html><html><head><meta charset="utf-8"><link rel="stylesheet" href="common.css">
+<style>
+.c { background: #121318; color: #e3e2e9; }
+.c .status { color: #c7c6d0; }
+.top { display: flex; align-items: center; padding: 8px 16px; font-size: 21px; gap: 14px; }
+.top .t { flex: 1; }
+.tabs { display: flex; gap: 0; border-bottom: 1px solid #2c2d35; font-size: 13.5px; padding: 0 6px; }
+.tabs div { padding: 12px 12px 10px; color: #9a9aa6; position: relative; white-space: nowrap; }
+.tabs .on { color: #b9c3ff; font-weight: 600; }
+.tabs .on::after { content: ""; position: absolute; left: 10px; right: 10px; bottom: -1px; height: 3px; border-radius: 3px 3px 0 0; background: #b9c3ff; }
+.sc { background: #1e1f25; border-radius: 16px; margin: 8px 12px; padding: 12px 14px; }
+.sc .h { display: flex; align-items: center; gap: 10px; font-size: 14.5px; }
+.sc .h small { color: #9a9aa6; font-size: 11.5px; margin-left: auto; }
+.xyz { display: flex; gap: 14px; font-family: Menlo, monospace; font-size: 12px; margin: 8px 0 6px; color: #c7c6d0; }
+.xyz b { color: #ffb4a9; font-weight: 400; } .xyz i { color: #a6d5a0; font-style: normal; } .xyz u { color: #9ccaff; text-decoration: none; }
+.nav { height: 70px; background: #1a1b21; display: flex; justify-content: space-around; align-items: center; flex: none; }
+.nav div { text-align: center; font-size: 10.5px; color: #9a9aa6; }
+.nav .i { width: 50px; height: 28px; border-radius: 14px; display: grid; place-items: center; font-size: 16px; margin: 0 auto 3px; }
+.nav .on .i { background: #3a4378; } .nav .on { color: #dfe1ff; font-weight: 600; }
+.fil { display: flex; gap: 8px; padding: 10px 12px 4px; }
+.fil span { border: 1px solid #45464f; border-radius: 8px; padding: 5px 10px; font-size: 12px; color: #c7c6d0; }
+.fil .on { background: #3a4378; border-color: #3a4378; color: #dfe1ff; }
+.sbar { margin: 10px 12px 2px; background: #292a31; border-radius: 26px; height: 44px; display: flex; align-items: center; padding: 0 14px; gap: 8px; font-size: 14px; color: #c7c6d0; }
+.sbar .cnt { margin-left: auto; font-size: 11.5px; color: #9a9aa6; }
+.app { display: flex; align-items: center; gap: 12px; padding: 10px 14px; border-bottom: 1px solid #23242b; }
+.app .ico { width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; font-size: 18px; color: #fff; font-weight: 700; }
+.app b { font-size: 14px; font-weight: 500; display: block; } .app span { font-size: 11.5px; color: #9a9aa6; font-family: Menlo, monospace; }
+.app .sz { margin-left: auto; text-align: right; font-size: 12px; color: #c7c6d0; }
+.c mark { background: #5865c9; color: #fff; }
+.canvas { margin: 8px 12px; height: 470px; border-radius: 18px; background: #0c0d11; border: 1px solid #2c2d35; position: relative; overflow: hidden; }
+.hud { position: absolute; left: 10px; top: 10px; font-family: Menlo, monospace; font-size: 11px; color: #c7c6d0; line-height: 1.6; background: #1e1f25cc; padding: 8px 10px; border-radius: 10px; }
+.btns { display: flex; gap: 8px; padding: 2px 12px; }
+.btns span { flex: 1; text-align: center; background: #292a31; border-radius: 20px; padding: 10px; font-size: 13px; }
+.btns .p { background: #b9c3ff; color: #1b2160; font-weight: 600; }
+</style></head><body>
+<h1>Option C — "Sections + Tabs"</h1>
+<div class="sub">Modernized version of the legacy flow: 6 sections in the bottom nav, each with 3–5 swipeable top tabs. Shown here in M3 dark (indigo).</div>
+<div class="row-of">
+
+<!-- Phone 1: Sensors -->
+<div><div class="phone c"><div class="status"><span>9:41</span><span>87%</span></div><div class="screen">
+  <div class="top"><span class="t">Hardware</span><span>🔍</span><span>⋮</span></div>
+  <div class="tabs"><div class="on">Sensors</div><div>GPS</div><div>Battery</div><div>Camera</div><div>Audio</div></div>
+  <div class="sc"><div class="h">▾ Accelerometer<small>LSM6DSO · 400 Hz</small></div>
+    <div class="xyz"><span>x <b>0.12</b></span><span>y <i>9.79</i></span><span>z <u>0.31</u></span><span style="margin-left:auto;color:#9a9aa6">m/s²</span></div>
+    <svg width="304" height="54"><polyline fill="none" stroke="#ffb4a9" stroke-width="2" points="0,30 20,26 40,33 60,22 80,36 100,28 120,18 140,40 160,27 180,30 200,29 220,34 240,24 260,37 280,29 304,30"/>
+    <polyline fill="none" stroke="#a6d5a0" stroke-width="2" points="0,10 20,11 40,9 60,12 80,8 100,10 120,6 140,15 160,10 180,9 200,11 220,8 240,10 260,12 280,9 304,10"/>
+    <polyline fill="none" stroke="#9ccaff" stroke-width="2" points="0,46 20,45 40,47 60,44 80,49 100,46 120,42 140,51 160,46 180,47 200,45 220,48 240,44 260,49 280,46 304,46"/></svg></div>
+  <div class="sc"><div class="h">▸ Gyroscope<small>LSM6DSO · 400 Hz</small></div></div>
+  <div class="sc"><div class="h">▸ Magnetometer<small>AK09918 · 100 Hz</small></div></div>
+  <div class="sc"><div class="h">▾ Light<small>TCS3701</small></div>
+    <div style="display:flex;align-items:baseline;gap:8px;margin-top:8px"><span style="font-size:30px">412</span><span style="color:#9a9aa6;font-size:13px">lux · indoor bright</span></div>
+    <div style="height:8px;border-radius:4px;background:#292a31;margin-top:8px"><div style="width:38%;height:100%;border-radius:4px;background:#ffd36b"></div></div></div>
+  <div class="sc"><div class="h">▸ Proximity<small>near / far</small></div></div>
+  <div class="sc"><div class="h">▸ Barometer<small>— not present</small></div></div>
+</div>
+<div class="nav"><div><div class="i">📱</div>Device</div><div class="on"><div class="i">⚙️</div>Hardware</div><div><div class="i">🌐</div>Network</div><div><div class="i">📦</div>Apps</div><div><div class="i">☰</div>More</div></div>
+<div class="gesture" style="color:#9a9aa6"></div></div><div class="cap">Section tabs — expandable live sensor cards</div></div>
+
+<!-- Phone 2: Packages -->
+<div><div class="phone c"><div class="status"><span>9:41</span><span>87%</span></div><div class="screen">
+  <div class="top"><span class="t">Apps</span><span>⇅</span><span>⋮</span></div>
+  <div class="tabs"><div class="on">Packages</div><div>Processes</div><div>Storage</div><div>Files</div></div>
+  <div class="sbar">🔍 goo<span class="cnt">23 apps</span></div>
+  <div class="fil"><span class="on">User</span><span>System</span><span>Libs</span><span>Sort: size ▾</span></div>
+  <div class="app"><div class="ico" style="background:#4285f4">G</div><div><b><mark>Goo</mark>gle</b><span>com.<mark>goo</mark>gle.android.gsa</span></div><div class="sz">412 MB<br><span>v16.42</span></div></div>
+  <div class="app"><div class="ico" style="background:#ea4335">M</div><div><b>Gmail</b><span>com.<mark>goo</mark>gle.android.gm</span></div><div class="sz">188 MB<br><span>v2026.10</span></div></div>
+  <div class="app"><div class="ico" style="background:#34a853">▶</div><div><b>Play Store</b><span>com.android.vending</span></div><div class="sz">96 MB<br><span>v48.1</span></div></div>
+  <div class="app"><div class="ico" style="background:#fbbc05">🗺</div><div><b>Maps</b><span>com.<mark>goo</mark>gle.android.apps.maps</span></div><div class="sz">331 MB<br><span>v26.4</span></div></div>
+  <div class="app"><div class="ico" style="background:#1a73e8">📅</div><div><b>Calendar</b><span>com.<mark>goo</mark>gle.android.calendar</span></div><div class="sz">54 MB<br><span>v2026.44</span></div></div>
+  <div class="app"><div class="ico" style="background:#5f6368">⚙</div><div><b><mark>Goo</mark>gle Play services</b><span>com.<mark>goo</mark>gle.android.gms</span></div><div class="sz">1.1 GB<br><span>v26.40</span></div></div>
+  <div class="app"><div class="ico" style="background:#0f9d58">📄</div><div><b>Docs</b><span>com.<mark>goo</mark>gle.android.apps.docs</span></div><div class="sz">142 MB<br><span>v1.26</span></div></div>
+</div>
+<div class="nav"><div><div class="i">📱</div>Device</div><div><div class="i">⚙️</div>Hardware</div><div><div class="i">🌐</div>Network</div><div class="on"><div class="i">📦</div>Apps</div><div><div class="i">☰</div>More</div></div>
+<div class="gesture" style="color:#9a9aa6"></div></div><div class="cap">Packages — search, filter chips, sort</div></div>
+
+<!-- Phone 3: Touch lab -->
+<div><div class="phone c"><div class="status"><span>9:41</span><span>87%</span></div><div class="screen">
+  <div class="top"><span class="t">Lab</span><span>⋮</span></div>
+  <div class="tabs"><div class="on">Touch</div><div>Timers</div><div>Scope</div><div>Vibrate</div><div>Monitor</div></div>
+  <div class="canvas">
+    <svg width="334" height="470" style="position:absolute;inset:0">
+      <path d="M60,380 C90,300 70,240 120,190 S200,120 180,70" fill="none" stroke="#ff8a80" stroke-width="6" stroke-linecap="round" opacity=".85"/>
+      <circle cx="180" cy="70" r="22" fill="none" stroke="#ff8a80" stroke-width="3"/><text x="173" y="75" fill="#ff8a80" font-size="13">0</text>
+      <path d="M270,420 C250,360 290,300 240,260 S230,190 260,160" fill="none" stroke="#80d8ff" stroke-width="6" stroke-linecap="round" opacity=".85"/>
+      <circle cx="260" cy="160" r="26" fill="none" stroke="#80d8ff" stroke-width="3"/><text x="254" y="165" fill="#80d8ff" font-size="13">1</text>
+      <circle cx="120" cy="300" r="4" fill="#ccff90"/><circle cx="120" cy="300" r="18" fill="none" stroke="#ccff90" stroke-width="3"/><text x="114" y="305" fill="#ccff90" font-size="13">2</text>
+      <g stroke="#ffffff22"><line x1="180" y1="0" x2="180" y2="470"/><line x1="0" y1="70" x2="334" y2="70"/></g>
+    </svg>
+    <div class="hud">pointers 3 · 120 Hz<br><span style="color:#ff8a80">#0</span> 1081,214 p=.62 v=1.8k<br><span style="color:#80d8ff">#1</span> 1560,488 p=.71 v=0.9k<br><span style="color:#ccff90">#2</span> 721,903 p=.40 v=0</div>
+  </div>
+  <div class="btns"><span>Clear</span><span>Grid</span><span class="p">History ▾</span></div>
+</div>
+<div class="nav"><div><div class="i">📱</div>Device</div><div><div class="i">⚙️</div>Hardware</div><div><div class="i">🌐</div>Network</div><div><div class="i">📦</div>Apps</div><div class="on"><div class="i">☰</div>More</div></div>
+<div class="gesture" style="color:#9a9aa6"></div></div><div class="cap">Lab (via More) — multi-touch traces + pointer HUD</div></div>
+
+</div></body></html>

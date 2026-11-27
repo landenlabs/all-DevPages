@@ -1,0 +1,112 @@
+<!doctype html><html><head><meta charset="utf-8"><link rel="stylesheet" href="common.css">
+<style>
+.m { background: #f4f8f7; color: #172322; }
+.m .status { color: #3a4a48; }
+.body { flex: 1; display: flex; overflow: hidden; }
+.rail { width: 88px; background: #e8f2f0; display: flex; flex-direction: column; align-items: center; padding-top: 14px; gap: 14px; font-size: 11px; color: #3a4a48; }
+.rail .fab { width: 54px; height: 54px; border-radius: 16px; background: #b9e5dd; display: grid; place-items: center; font-size: 20px; margin-bottom: 8px; }
+.rail div.it { text-align: center; } .rail .i { width: 56px; height: 32px; border-radius: 16px; display: grid; place-items: center; font-size: 17px; margin: 0 auto 3px; }
+.rail .on .i { background: #b9e5dd; } .rail .on { font-weight: 600; color: #0b3b36; }
+.list { width: 300px; padding: 14px 12px; border-right: 1px solid #dde8e6; }
+.list h2 { font-size: 22px; font-weight: 500; padding: 4px 8px 12px; }
+.li { display: flex; align-items: center; gap: 12px; padding: 11px 12px; border-radius: 16px; font-size: 14.5px; margin-bottom: 4px; }
+.li small { margin-left: auto; font-size: 11px; color: #5a6b69; font-family: Menlo, monospace; }
+.li.on { background: #cdeae6; font-weight: 500; }
+.li .bub { width: 30px; height: 30px; border-radius: 10px; background: #e3f1ee; display: grid; place-items: center; font-size: 15px; }
+.detail { flex: 1; padding: 14px 20px; position: relative; overflow: hidden; }
+.dtop { display: flex; align-items: center; gap: 12px; font-size: 22px; }
+.dtop .t { flex: 1; } .dtop .a { font-size: 17px; color: #355; }
+.search { margin: 12px 0 8px; background: #e3efed; border-radius: 28px; height: 46px; display: flex; align-items: center; padding: 0 10px 0 16px; gap: 8px; font-size: 15px; }
+.search .q { flex: 1; font-family: Menlo, monospace; font-size: 14px; } .search .cnt { font-size: 12px; background: #fff; border-radius: 10px; padding: 3px 8px; }
+.chip { border: 1px solid #9bb; border-radius: 8px; padding: 3px 9px; font-size: 12px; }
+.chip.on { background: #cdeae6; border-color: #cdeae6; font-weight: 600; }
+.card { background: #fff; border-radius: 18px; margin-bottom: 10px; overflow: hidden; }
+.card .hd { display: flex; align-items: center; gap: 10px; padding: 10px 14px; font-size: 14.5px; font-weight: 500; }
+.card .hd .badge { margin-left: auto; font-size: 11px; background: #e3f1ee; color: #2c5c56; padding: 2px 8px; border-radius: 10px; }
+.kv { display: flex; padding: 7px 14px; border-top: 1px solid #eef3f2; font-size: 12.5px; font-family: Menlo, monospace; }
+.kv .k { flex: 1; color: #2c4a48; } .kv .v { color: #0d47a1; }
+.kv.flash { background: #fff3c4; }
+.sheet { position: absolute; right: 20px; top: 130px; width: 330px; background: #fff; border-radius: 22px; box-shadow: 0 10px 30px rgba(0,0,0,.18); padding: 16px; font-size: 13px; }
+.sheet h3 { font-size: 15px; font-weight: 600; margin-bottom: 8px; font-family: Menlo, monospace; }
+.sheet .raw { background: #f1f6f5; border-radius: 10px; padding: 10px; font-family: Menlo, monospace; font-size: 11.5px; line-height: 1.5; color: #234; word-break: break-all; margin: 8px 0; }
+.sheet .acts { display: flex; gap: 8px; margin-top: 10px; }
+.sheet .acts span { flex: 1; text-align: center; border-radius: 18px; padding: 8px; background: #e3efed; font-size: 12.5px; }
+.sheet .acts .p { background: #26766c; color: #fff; }
+/* dark phone with palette */
+.d { background: #0f1514; color: #dde4e2; }
+.d .status { color: #9fb0ad; }
+.big { font-size: 28px; padding: 10px 20px 4px; }
+.tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding: 8px 16px; }
+.tile { border-radius: 20px; padding: 12px; height: 96px; background: #1d2a28; }
+.tile .v { font-size: 22px; margin-top: 4px; } .tile .l { font-size: 11px; color: #9fb0ad; }
+.scrim { position: absolute; inset: 0; background: rgba(0,0,0,.55); }
+.pal { position: absolute; left: 10px; right: 10px; top: 14px; background: #1b2422; border-radius: 24px; padding: 6px 0 10px; box-shadow: 0 12px 30px #000; }
+.pal .in { margin: 6px 10px 6px; background: #26332f; border-radius: 22px; padding: 11px 16px; font-size: 15px; }
+.grp { font-size: 10.5px; color: #82a59e; padding: 8px 18px 2px; letter-spacing: .8px; }
+.res { padding: 8px 18px; font-size: 13px; display: flex; gap: 10px; align-items: center; }
+.res .p { font-size: 10.5px; color: #8fa19e; } .res .v { margin-left: auto; font-family: Menlo, monospace; font-size: 11.5px; color: #8fd3c8; }
+.res.hi { background: #26332f; }
+.d mark { background: #3c7f73; color: #fff; }
+</style></head><body>
+<h1>Mixed — A's layout + B's palette and monospace values (recommended)</h1>
+<div class="sub">Tablet landscape (like the Galaxy Tab S9 FE): nav rail, page list, detail pane, and an ⓘ detail sheet. Phone in dark theme with the global search palette open.</div>
+<div class="row-of">
+
+<div><div class="tablet m"><div class="status"><span>9:41  Fri, Nov 27</span><span>▾ ▴ 84%</span></div><div class="body">
+  <div class="rail"><div class="fab">⌕</div>
+    <div class="it"><div class="i">🏠</div>Home</div><div class="it on"><div class="i">📱</div>Device</div><div class="it"><div class="i">⚙️</div>Hardware</div>
+    <div class="it"><div class="i">🌐</div>Network</div><div class="it"><div class="i">📦</div>Apps</div><div class="it"><div class="i">🎨</div>Resources</div><div class="it"><div class="i">🧪</div>Lab</div></div>
+  <div class="list"><h2>Device</h2>
+    <div class="li"><div class="bub">✨</div>Overview</div>
+    <div class="li"><div class="bub">🏗️</div>Build<small>42</small></div>
+    <div class="li"><div class="bub">🖥️</div>System<small>118</small></div>
+    <div class="li on"><div class="bub">🔧</div>Properties<small>1,204</small></div>
+    <div class="li"><div class="bub">📐</div>Display<small>36</small></div>
+    <div style="margin:18px 8px 6px;font-size:12px;color:#3c6a64;font-weight:600">PINNED</div>
+    <div class="li"><div class="bub">📍</div>GPS tracker</div>
+    <div class="li"><div class="bub">📈</div>Sensor scope</div>
+  </div>
+  <div class="detail">
+    <div class="dtop"><span class="t">Properties</span><span class="a">⟳</span><span class="a">⤴</span><span class="a">⋮</span></div>
+    <div class="search"><span>🔍</span><span class="q">ro.build</span><span class="cnt">4 / 38</span><span>▲</span><span>▼</span><span class="chip on">Aa</span><span class="chip">.*</span><span class="chip on">Filter</span></div>
+    <div class="card"><div class="hd">ro<span class="badge">38 matches</span></div>
+      <div class="kv"><span class="k"><mark>ro.build</mark>.characteristics</span><span class="v">tablet</span></div>
+      <div class="kv"><span class="k"><mark>ro.build</mark>.date</span><span class="v">Fri Dec  5 18:20:11 KST 2025</span></div>
+      <div class="kv"><span class="k"><mark>ro.build</mark>.display.id</span><span class="v">BP4A.251205.006.X510XXSGEZI3</span></div>
+      <div class="kv flash"><span class="k"><mark class="cur">ro.build</mark>.fingerprint  ⓘ</span><span class="v">samsung/gts9fewifixx/…</span></div>
+      <div class="kv"><span class="k"><mark>ro.build</mark>.host</span><span class="v">21DND515</span></div>
+      <div class="kv"><span class="k"><mark>ro.build</mark>.id</span><span class="v">BP4A.251205.006</span></div>
+      <div class="kv"><span class="k"><mark>ro.build</mark>.tags</span><span class="v">release-keys</span></div>
+      <div class="kv"><span class="k"><mark>ro.build</mark>.type</span><span class="v">user</span></div>
+      <div class="kv"><span class="k"><mark>ro.build</mark>.version.sdk</span><span class="v">36</span></div>
+      <div class="kv"><span class="k"><mark>ro.build</mark>.version.security_patch</span><span class="v">2025-12-01</span></div>
+    </div>
+    <div class="card"><div class="hd">persist<span class="badge" style="background:#eee;color:#888">0</span></div></div>
+    <div class="sheet"><h3>ro.build.fingerprint</h3>
+      <div style="color:#5a6b69">Unique build identifier · Build.FINGERPRINT</div>
+      <div class="raw">samsung/gts9fewifixx/gts9fewifi:16/BP4A.251205.006/X510XXSGEZI3:user/release-keys</div>
+      <div style="display:grid;grid-template-columns:90px 1fr;gap:4px;font-size:12px"><span style="color:#5a6b69">brand</span><span>samsung</span><span style="color:#5a6b69">product</span><span>gts9fewifixx</span><span style="color:#5a6b69">release</span><span>16</span><span style="color:#5a6b69">type/tags</span><span>user / release-keys</span></div>
+      <div class="acts"><span>Copy</span><span>Share</span><span class="p">Docs ↗</span></div></div>
+  </div>
+</div></div><div class="cap" style="width:1180px">Tablet — rail + list/detail panes, search highlight, ⓘ detail sheet</div></div>
+
+<div><div class="phone d"><div class="status"><span>9:41</span><span>87%</span></div><div class="screen">
+  <div class="big">DevPages</div>
+  <div class="tiles"><div class="tile">🔋<div class="v">87%</div><div class="l">Battery</div></div><div class="tile">🧠<div class="v">4.3 GB</div><div class="l">RAM used</div></div>
+    <div class="tile">📡<div class="v">-52 dBm</div><div class="l">Wi-Fi</div></div><div class="tile">📍<div class="v">± 4 m</div><div class="l">GPS</div></div></div>
+  <div class="scrim"></div>
+  <div class="pal"><div class="in">⌕ batt<span style="opacity:.6">|</span></div>
+    <div class="grp">PAGES</div>
+    <div class="res hi"><span>🔋 <mark>Batt</mark>ery</span><span class="v">Hardware ›</span></div>
+    <div class="grp">VALUES</div>
+    <div class="res"><div>level<div class="p">Hardware › <mark>Batt</mark>ery</div></div><span class="v">87 %</span></div>
+    <div class="res"><div>temperature<div class="p">Hardware › <mark>Batt</mark>ery</div></div><span class="v">31.2 °C</span></div>
+    <div class="res"><div>health<div class="p">Hardware › <mark>Batt</mark>ery</div></div><span class="v">GOOD</span></div>
+    <div class="res"><div>cycleCount<div class="p">Hardware › <mark>Batt</mark>ery</div></div><span class="v">212</span></div>
+    <div class="res"><div>android.permission.<mark>BATT</mark>ERY_STATS<div class="p">Apps › Packages › Settings</div></div></div>
+    <div class="grp">ACTIONS</div>
+    <div class="res"><span>⚙️ Open <mark>batt</mark>ery optimization settings</span></div>
+  </div>
+</div><div class="gesture" style="color:#9fb0ad"></div></div><div class="cap">Phone dark — global search palette</div></div>
+
+</div></body></html>

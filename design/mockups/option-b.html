@@ -1,0 +1,118 @@
+<!doctype html><html><head><meta charset="utf-8"><link rel="stylesheet" href="common.css">
+<style>
+.b { background: #0d1117; color: #c9d1d9; font-family: Menlo, monospace; }
+.b .status { color: #8b949e; font-family: -apple-system, sans-serif; }
+.prompt { padding: 10px 14px 8px; font-size: 15px; display: flex; align-items: center; gap: 8px; border-bottom: 1px solid #21262d; }
+.prompt .g { color: #3fb950; } .prompt .k { margin-left: auto; font-size: 11px; color: #8b949e; border: 1px solid #30363d; border-radius: 6px; padding: 3px 7px; }
+.crumb { font-size: 11px; color: #8b949e; padding: 8px 14px 2px; }
+.sh { display: flex; justify-content: space-between; padding: 10px 14px 4px; font-size: 12px; letter-spacing: 1px; }
+.sh .n { color: #8b949e; }
+.g1 { color: #3fb950; } .g2 { color: #d29922; } .g3 { color: #39c5cf; } .g4 { color: #bc8cff; }
+.r { display: flex; padding: 4px 14px; font-size: 12.3px; line-height: 1.35; }
+.r .k { color: #8b949e; flex: 1; white-space: nowrap; } .r .v { color: #e6edf3; text-align: right; }
+.r.c { padding-left: 30px; } .r.sel { background: #161b22; border-left: 2px solid #3fb950; padding-left: 12px; }
+.r .str { color: #a5d6ff; } .r .num { color: #79c0ff; } .r .bool { color: #ff7b72; }
+.b mark { background: #3fb95040; color: #7ee787; outline: 1px solid #3fb950; }
+.dim { opacity: .35; }
+.overlay { position: absolute; inset: 0; background: rgba(1,4,9,.72); }
+.pal { position: absolute; left: 12px; right: 12px; top: 60px; background: #161b22; border: 1px solid #3fb950; border-radius: 10px; box-shadow: 0 12px 30px #000; }
+.pal .in { padding: 12px 14px; font-size: 15px; border-bottom: 1px solid #30363d; color: #e6edf3; }
+.pal .in .cur { display: inline-block; width: 8px; height: 16px; background: #3fb950; vertical-align: -2px; }
+.res { padding: 8px 14px; font-size: 12px; border-bottom: 1px solid #21262d; }
+.res .p { color: #8b949e; font-size: 10.5px; } .res .v { float: right; color: #e6edf3; }
+.res.hi { background: #1f2a1f; }
+.grp { padding: 7px 14px 3px; font-size: 10px; color: #8b949e; letter-spacing: 1px; }
+.bar { position: absolute; bottom: 0; left: 0; right: 0; display: flex; justify-content: space-around; border-top: 1px solid #21262d; padding: 9px 0; font-size: 10.5px; color: #8b949e; background: #0d1117; }
+.bar .on { color: #3fb950; }
+.scope { margin: 6px 12px; border: 1px solid #30363d; border-radius: 6px; background: #010409; }
+.tbl { margin: 4px 12px; font-size: 11.5px; border: 1px solid #21262d; border-radius: 6px; }
+.tbl div { display: grid; grid-template-columns: 30px 1fr 1fr 1fr; padding: 5px 8px; border-bottom: 1px solid #21262d; }
+.tbl .h { color: #8b949e; }
+.pills { display: flex; gap: 6px; padding: 6px 12px; font-size: 11px; flex-wrap: wrap; }
+.pills span { border: 1px solid #30363d; border-radius: 12px; padding: 3px 9px; color: #8b949e; }
+.pills .on { border-color: #d29922; color: #d29922; }
+</style></head><body>
+<h1>Option B — "Inspector"</h1>
+<div class="sub">Always-dark developer console. Monospace, dense, a neon color per section, and a command palette for jumping to any page or value.</div>
+<div class="row-of">
+
+<!-- Phone 1: Build tree -->
+<div><div class="phone b"><div class="status"><span>9:41</span><span>87%</span></div><div class="screen">
+  <div class="prompt"><span class="g">❯</span> device/build<span class="k">⌕ find</span></div>
+  <div class="sh g1"><span>── BUILD</span><span class="n">42</span></div>
+  <div class="r"><span class="k">MANUFACTURER</span><span class="v str">"samsung"</span></div>
+  <div class="r"><span class="k">MODEL</span><span class="v str">"SM-X510"</span></div>
+  <div class="r"><span class="k">DEVICE</span><span class="v str">"gts9fewifi"</span></div>
+  <div class="r"><span class="k">BOARD</span><span class="v str">"s5e8835"</span></div>
+  <div class="r sel"><span class="k">▾ SUPPORTED_ABIS</span><span class="v num">[3]</span></div>
+  <div class="r c"><span class="k">[0]</span><span class="v str">"arm64-v8a"</span></div>
+  <div class="r c"><span class="k">[1]</span><span class="v str">"armeabi-v7a"</span></div>
+  <div class="r c"><span class="k">[2]</span><span class="v str">"armeabi"</span></div>
+  <div class="r"><span class="k">▸ FINGERPRINT</span><span class="v str">"samsung/gts9…"</span></div>
+  <div class="r"><span class="k">TAGS</span><span class="v str">"release-keys"</span></div>
+  <div class="r"><span class="k">TYPE</span><span class="v str">"user"</span></div>
+  <div class="sh g1"><span>── VERSION</span><span class="n">6</span></div>
+  <div class="r"><span class="k">RELEASE</span><span class="v str">"16"</span></div>
+  <div class="r"><span class="k">SDK_INT</span><span class="v num">36</span></div>
+  <div class="r"><span class="k">SECURITY_PATCH</span><span class="v str">"2026-10-01"</span></div>
+  <div class="sh g2"><span>── POWER</span><span class="n">3</span></div>
+  <div class="r"><span class="k">isPowerSaveMode</span><span class="v bool">true</span></div>
+  <div class="r"><span class="k">isDeviceIdleMode</span><span class="v bool">false</span></div>
+  <div class="r"><span class="k">thermalStatus</span><span class="v num">0 <span style="color:#8b949e">NONE</span></span></div>
+  <div class="bar"><span class="on">■ device</span><span>■ hw</span><span>■ net</span><span>■ apps</span><span>■ res</span><span>■ lab</span></div>
+</div><div class="gesture" style="color:#8b949e"></div></div><div class="cap">Data page — dense typed key/values, tree expand</div></div>
+
+<!-- Phone 2: command palette -->
+<div><div class="phone b"><div class="status"><span>9:41</span><span>87%</span></div><div class="screen">
+  <div class="prompt"><span class="g">❯</span> device/system</div>
+  <div class="sh g1"><span>── MEMORY</span><span class="n">6</span></div>
+  <div class="r"><span class="k">memInstalled</span><span class="v num">5704.5 MB</span></div>
+  <div class="r"><span class="k">memAvailable</span><span class="v num">1395.4 MB</span></div>
+  <div class="r"><span class="k">heapApp</span><span class="v num">47.2 MB</span></div>
+  <div class="r"><span class="k">heapMaxLarge</span><span class="v num">512 MB</span></div>
+  <div class="overlay"></div>
+  <div class="pal">
+    <div class="in"><span class="g1">⌕</span> wif<span class="cur"></span><span style="float:right;font-size:11px;color:#8b949e">9 hits</span></div>
+    <div class="grp">PAGES</div>
+    <div class="res hi"><span class="g3">◆</span> Network › <mark>Wi-F</mark>i<span class="v">↵</span></div>
+    <div class="grp">VALUES</div>
+    <div class="res"><div class="p">net/connectivity/<mark>wif</mark>i</div>rssi<span class="v">-52 dBm</span></div>
+    <div class="res"><div class="p">net/connectivity/<mark>wif</mark>i</div>ssid<span class="v">"LanDen-5G"</span></div>
+    <div class="res"><div class="p">net/connectivity/<mark>wif</mark>i</div>linkSpeed<span class="v">1201 Mbps</span></div>
+    <div class="res"><div class="p">device/props</div>ro.<mark>wif</mark>i.channels<span class="v">""</span></div>
+    <div class="res"><div class="p">apps/packages</div>com.android.<mark>wif</mark>i.resources<span class="v">v36</span></div>
+    <div class="grp">ACTIONS</div>
+    <div class="res"><span class="g4">›</span> Open <mark>Wi-F</mark>i settings</div>
+  </div>
+</div><div class="gesture" style="color:#8b949e"></div></div><div class="cap">Command palette — search pages + every value</div></div>
+
+<!-- Phone 3: sensor scope -->
+<div><div class="phone b"><div class="status"><span>9:41</span><span>87%</span></div><div class="screen">
+  <div class="prompt"><span class="g2">❯</span> lab/scope <span style="color:#8b949e;font-size:12px">accelerometer</span><span class="k">⏸ 50 Hz</span></div>
+  <div class="pills"><span class="on">accel</span><span>gyro</span><span>mag</span><span>gravity</span><span>light</span><span>baro</span><span>+8</span></div>
+  <div class="scope">
+    <svg width="334" height="200" viewBox="0 0 334 200">
+      <g stroke="#21262d"><line x1="0" y1="50" x2="334" y2="50"/><line x1="0" y1="100" x2="334" y2="100"/><line x1="0" y1="150" x2="334" y2="150"/>
+        <line x1="83" y1="0" x2="83" y2="200"/><line x1="167" y1="0" x2="167" y2="200"/><line x1="250" y1="0" x2="250" y2="200"/></g>
+      <polyline fill="none" stroke="#ff7b72" stroke-width="1.8" points="0,100 15,96 30,104 45,90 60,112 75,98 90,70 105,128 120,95 135,101 150,99 165,108 180,85 195,117 210,100 225,96 240,103 255,92 270,108 285,99 300,101 315,94 334,100"/>
+      <polyline fill="none" stroke="#3fb950" stroke-width="1.8" points="0,40 15,42 30,38 45,44 60,36 75,41 90,30 105,52 120,40 135,39 150,43 165,37 180,41 195,45 210,38 225,40 240,42 255,36 270,44 285,40 300,39 315,41 334,40"/>
+      <polyline fill="none" stroke="#39c5cf" stroke-width="1.8" points="0,150 15,148 30,152 45,146 60,158 75,150 90,140 105,165 120,149 135,151 150,147 165,155 180,143 195,157 210,150 225,149 240,152 255,146 270,154 285,150 300,151 315,148 334,150"/>
+      <g font-size="9" fill="#8b949e"><text x="4" y="12">+12</text><text x="4" y="196">-12 m/s²</text></g>
+    </svg>
+  </div>
+  <div class="tbl">
+    <div class="h"><span></span><span>now</span><span>min</span><span>max</span></div>
+    <div><span style="color:#ff7b72">x</span><span>0.12</span><span>-2.31</span><span>2.88</span></div>
+    <div><span style="color:#3fb950">y</span><span>9.79</span><span>8.02</span><span>11.4</span></div>
+    <div><span style="color:#39c5cf">z</span><span>0.31</span><span>-1.07</span><span>1.66</span></div>
+  </div>
+  <div class="sh g2"><span>── SENSOR</span><span class="n">info</span></div>
+  <div class="r"><span class="k">name</span><span class="v str">"LSM6DSO Accel"</span></div>
+  <div class="r"><span class="k">vendor</span><span class="v str">"STMicro"</span></div>
+  <div class="r"><span class="k">resolution</span><span class="v num">0.0024</span></div>
+  <div class="r"><span class="k">minDelay</span><span class="v num">2500 µs</span></div>
+  <div class="r"><span class="k">power</span><span class="v num">0.17 mA</span></div>
+  <div class="bar"><span>■ device</span><span>■ hw</span><span>■ net</span><span>■ apps</span><span>■ res</span><span class="on" style="color:#d29922">■ lab</span></div>
+</div><div class="gesture" style="color:#8b949e"></div></div><div class="cap">Lab demo — sensor scope with min/max</div></div>
+
+</div></body></html>

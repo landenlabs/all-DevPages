@@ -1,0 +1,9 @@
+<resources>
+    <!-- Compose draws everything; this platform theme only sets the window and the
+         attributes the Resources > Attributes page resolves. -->
+    <style name="Theme.DevPages" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowBackground">@color/brand_background</item>
+    </style>
+</resources>

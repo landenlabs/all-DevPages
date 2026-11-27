@@ -1,0 +1,54 @@
+# all-DevPages
+
+LanDen Labs **DevPages**: explore Android OS technical data and run small hardware demos.
+A Kotlin + Jetpack Compose (Material 3) rewrite of the legacy `all-DevTool`.
+
+- applicationId `com.landenlabs.all_devpages` · minSdk 26 · targetSdk 36 · compileSdk 37.2
+- Adaptive layout: bottom bar on phones, nav rail + list/detail panes on tablets
+- Appearance: System / Light / Dark × Dynamic / DevPages teal / High contrast (WCAG AAA)
+
+## Build
+
+```
+./gradlew :app:assembleDebug        # APK in app/build/outputs/apk/debug
+./gradlew :app:testDebugUnitTest    # contrast tests
+```
+
+Release signing reads optional `release.properties` (keyStore, keyStorePassword, keyAlias,
+keyAliasPassword) from the project root. It is git-ignored; keep passwords out of the repo.
+
+## Layout
+
+| Path | What |
+|---|---|
+| `pages/Pages.kt` | **Page registry.** One `PageSpec` per page |
+| `data/*Providers.kt` | Data pages: functions returning `List<InfoNode>` |
+| `data/Live.kt` | Live flows: battery, memory, network, traffic, sensors |
+| `pages/LabPages.kt` | Demos: touch, timers, sensor scope, GPS, vibration, monitor |
+| `pages/ResourcePages.kt` | Theme colors (+ contrast report), fonts, drawables |
+| `ui/components/` | Shared UI: `InfoTreeScreen`, `PageSearchBar`, `HighlightedText`, `DevScaffold`, `LiveTile`, `LineChart`, `Sparkline`, `MeterBar`, `PermissionGate`, … |
+| `ui/theme/` | Palettes, `Contrast.kt` (WCAG ratio + auto-adjust), `DevPagesTheme` |
+| `app/` | Navigation shell, Home dashboard, global search, appearance sheet |
+
+## Adding a data page
+
+1. Write a provider:
+   ```kotlin
+   fun fooInfo(context: Context) = info {
+       group("Section") { item("Label", value, detail = "API name") }
+   }
+   ```
+2. Register it in `Pages.kt`:
+   ```kotlin
+   PageSpec("foo", Section.DEVICE, "Foo", "One-line summary", Icons.Rounded.Info,
+       InfoContent(staticSource { fooInfo(it) }))
+   ```
+   Search, highlight, expand/collapse, copy/share, the detail sheet, global search
+   and pin-to-Home then work automatically. Use `live = true` and a `Flow` for
+   streaming pages, and `header = { … }` for a chart or meter above the data.
+
+## Color contrast
+
+`withMinContrast()` runs on every scheme, including wallpaper dynamic color, so text roles
+meet 4.5:1 (AA), or 7:1 (AAA) in High contrast. Chart lines and icons meet 3:1. See
+Resources › Theme colors for the live report, and `ContrastTest` for the build-time check.
