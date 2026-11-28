@@ -23,6 +23,11 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Language
+import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
@@ -64,9 +69,12 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import com.landenlabs.all_devpages.model.InfoContent
+import com.landenlabs.all_devpages.model.ActionKind
 import com.landenlabs.all_devpages.model.InfoNode
+import com.landenlabs.all_devpages.model.NodeAction
 import com.landenlabs.all_devpages.model.PageHost
 import com.landenlabs.all_devpages.model.toShareText
+import com.landenlabs.all_devpages.model.withValueChoice
 import com.landenlabs.all_devpages.ui.theme.ValueTextStyle
 import kotlinx.coroutines.launch
 
@@ -173,7 +181,6 @@ fun InfoTreeScreen(host: PageHost, content: InfoContent) {
     var paused by remember { mutableStateOf(false) }
     val overrides = remember { mutableStateMapOf<String, Boolean>() }
     val opened = remember { mutableStateMapOf<String, Boolean>() }
-    var sheetRow by remember { mutableStateOf<FlatRow?>(null) }
 
     LaunchedEffect(refresh, paused) {
         if (paused) return@LaunchedEffect
@@ -183,7 +190,11 @@ fun InfoTreeScreen(host: PageHost, content: InfoContent) {
         }
     }
 
-    val sections = nodes
+    val prefs = remember { context.getSharedPreferences("devpages", android.content.Context.MODE_PRIVATE) }
+    val prefKey = "valueChoice.${host.spec.id}"
+    var choice by remember { mutableStateOf(prefs.getString(prefKey, null)?.takeIf { it in content.valueChoices } ?: content.valueChoices.firstOrNull()) }
+    // The first choice is the node's own value; others come from InfoNode.alt.
+    val sections = remember(nodes, choice) { nodes?.withValueChoice(choice?.takeIf { it != content.valueChoices.firstOrNull() }) }
     val matcher = search.matcher
     val rows = remember(sections, overrides.toMap(), matcher, search.filter) {
         sections?.let { flatten(it, overrides, content.startCollapsed, matcher, search.filter) } ?: emptyList()
@@ -214,7 +225,12 @@ fun InfoTreeScreen(host: PageHost, content: InfoContent) {
             MenuAction("Share page", Icons.Rounded.Share) { sections?.let { context.shareText("DevPages · $title", it.toShareText(title)) } },
             MenuAction(if (host.pinned) "Unpin from Home" else "Pin to Home", if (host.pinned) Icons.Rounded.PushPin else Icons.Outlined.PushPin) { host.onTogglePin() },
         ),
-        belowBar = { if (search.active) PageSearchBar(search, matchIdx.size) },
+        belowBar = {
+            if (search.active) PageSearchBar(search, matchIdx.size)
+            if (content.valueChoices.isNotEmpty()) ValueChoiceRow(content.valueChoices, choice) {
+                choice = it; prefs.edit().putString(prefKey, it).apply()
+            }
+        },
     ) {
         when {
             error != null && sections == null -> MessageState("Could not load", error!!)
@@ -235,58 +251,27 @@ fun InfoTreeScreen(host: PageHost, content: InfoContent) {
                 }
                 if (content.header != null) item("header") { Box(Modifier.padding(horizontal = 12.dp, vertical = 4.dp)) { content.header.invoke() } }
                 itemsIndexed(rows, key = { _, r -> r.key }) { index, row ->
-                    val isOpen = opened[row.key] == true
+                    fun copyRow() {
+                        context.copyText(row.node.label, "${row.node.label}: ${row.node.value ?: ""}")
+                        scope.launch { snackbar.showSnackbar("Copied ${row.node.label}") }
+                    }
+                    fun run(a: NodeAction) {
+                        if (!context.runNodeAction(a)) scope.launch { snackbar.showSnackbar("${a.label} is not available") }
+                    }
                     InfoRowItem(
                         row = row,
                         matcher = matcher,
                         isCurrent = index == current,
-                        opened = isOpen,
-                        onClick = {
-                            if (row.expandable) overrides[row.key] = !row.expanded
-                            else opened[row.key] = !isOpen
-                        },
-                        onLongClick = {
-                            context.copyText(row.node.label, "${row.node.label}: ${row.node.value ?: ""}")
-                            scope.launch { snackbar.showSnackbar("Copied ${row.node.label}") }
-                        },
-                        onDetails = { sheetRow = row },
-                        onCopy = {
-                            context.copyText(row.node.label, row.node.value ?: row.node.label)
-                            scope.launch { snackbar.showSnackbar("Copied value") }
-                        },
-                        onShare = { context.shareText(row.node.label, "${row.path}: ${row.node.value ?: ""}") },
+                        opened = opened[row.key] == true,
+                        onToggleGroup = { overrides[row.key] = !row.expanded },
+                        onToggleFull = { opened[row.key] = opened[row.key] != true },
+                        // Legacy behavior: long-press runs the row's main action (e.g. App info).
+                        onLongClick = { row.node.actions.firstOrNull()?.let(::run) ?: copyRow() },
+                        onAction = ::run,
+                        onCopy = ::copyRow,
                     )
                 }
             }
-        }
-    }
-
-    sheetRow?.let { row ->
-        ModalBottomSheet(onDismissRequest = { sheetRow = null }) { DetailSheetContent(row, title) }
-    }
-}
-
-@Composable
-private fun DetailSheetContent(row: FlatRow, pageTitle: String) {
-    val context = LocalContext.current
-    Column(Modifier.padding(horizontal = 20.dp).padding(bottom = 32.dp)) {
-        Text("$pageTitle › ${row.path}", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Spacer(Modifier.height(4.dp))
-        Text(row.node.label, style = MaterialTheme.typography.titleLarge.copy(fontFamily = ValueTextStyle.fontFamily))
-        row.node.value?.let {
-            Spacer(Modifier.height(10.dp))
-            Surface(color = MaterialTheme.colorScheme.surfaceContainerHigh, shape = RoundedCornerShape(12.dp)) {
-                SelectionContainer { Text(it, style = ValueTextStyle, modifier = Modifier.padding(12.dp).fillMaxWidth()) }
-            }
-        }
-        row.node.detail?.let {
-            Spacer(Modifier.height(10.dp))
-            SelectionContainer { Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-        }
-        Spacer(Modifier.height(16.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            AssistChip(onClick = { context.copyText(row.node.label, row.node.value ?: "") }, label = { Text("Copy value") }, leadingIcon = { Icon(Icons.Rounded.ContentCopy, null, Modifier.size(18.dp)) })
-            AssistChip(onClick = { context.shareText(row.node.label, "${row.path}: ${row.node.value ?: ""}") }, label = { Text("Share") }, leadingIcon = { Icon(Icons.Rounded.Share, null, Modifier.size(18.dp)) })
         }
     }
 }
@@ -295,6 +280,20 @@ private fun DetailSheetContent(row: FlatRow, pageTitle: String) {
 // Row rendering
 // ---------------------------------------------------------------------------------------------
 
+/** Resolves a [NodeAction] to an Intent and starts it. Returns false if nothing can handle it. */
+fun android.content.Context.runNodeAction(a: NodeAction): Boolean = runCatching {
+    val intent = when (a.kind) {
+        ActionKind.APP_INFO -> android.content.Intent(
+            android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+            android.net.Uri.fromParts("package", a.target, null),
+        )
+        ActionKind.LAUNCH_APP -> packageManager.getLaunchIntentForPackage(a.target) ?: return false
+        ActionKind.SETTINGS -> android.content.Intent(a.target).apply { a.pkg?.let { setPackage(it) } }
+        ActionKind.URL -> android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(a.target))
+    }
+    startActivity(intent.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)); true
+}.getOrDefault(false)
+
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun InfoRowItem(
@@ -302,22 +301,21 @@ private fun InfoRowItem(
     matcher: TextMatcher?,
     isCurrent: Boolean,
     opened: Boolean,
-    onClick: () -> Unit,
+    onToggleGroup: () -> Unit,
+    onToggleFull: () -> Unit,
     onLongClick: () -> Unit,
-    onDetails: () -> Unit,
+    onAction: (NodeAction) -> Unit,
     onCopy: () -> Unit,
-    onShare: () -> Unit,
 ) {
     val r = 20.dp
     val shape = RoundedCornerShape(
         topStart = if (row.first) r else 0.dp, topEnd = if (row.first) r else 0.dp,
         bottomStart = if (row.last) r else 0.dp, bottomEnd = if (row.last) r else 0.dp,
     )
-    val bg = when {
-        isCurrent -> MaterialTheme.colorScheme.secondaryContainer
-        opened -> MaterialTheme.colorScheme.surfaceContainerHighest
-        else -> cardColor()
-    }
+    // A leaf row only reacts to tap when there is more to show (cut-off text or extra detail).
+    var truncated by remember(row.key) { mutableStateOf(false) }
+    val canOpen = !row.expandable && !row.header && (truncated || opened || row.node.detail != null)
+    val bg = if (isCurrent) MaterialTheme.colorScheme.secondaryContainer else cardColor()
     Column(
         Modifier
             .padding(horizontal = 12.dp)
@@ -325,15 +323,20 @@ private fun InfoRowItem(
             .fillMaxWidth()
             .clip(shape)
             .background(bg)
-            .combinedClickable(onClick = onClick, onLongClick = onLongClick),
+            .combinedClickable(
+                onClick = { if (row.expandable) onToggleGroup() else if (canOpen) onToggleFull() },
+                onLongClick = onLongClick,
+                onLongClickLabel = row.node.actions.firstOrNull()?.label ?: "Copy",
+            ),
     ) {
         if (!row.first) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = .4f), modifier = Modifier.padding(start = 14.dp))
-        if (row.header) HeaderContent(row, matcher, isCurrent) else LeafOrGroupContent(row, matcher, isCurrent, opened, onDetails, onCopy, onShare)
+        if (row.header) HeaderContent(row, matcher, isCurrent, onAction, onCopy)
+        else LeafOrGroupContent(row, matcher, isCurrent, opened, onTruncated = { truncated = it }, onAction = onAction, onCopy = onCopy)
     }
 }
 
 @Composable
-private fun HeaderContent(row: FlatRow, matcher: TextMatcher?, isCurrent: Boolean) {
+private fun HeaderContent(row: FlatRow, matcher: TextMatcher?, isCurrent: Boolean, onAction: (NodeAction) -> Unit, onCopy: () -> Unit) {
     val angle by animateFloatAsState(if (row.expanded) 0f else -90f, label = "chevron")
     Row(Modifier.padding(start = 16.dp, end = 12.dp, top = 14.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
         HighlightedText(row.node.label, matcher, Modifier.weight(1f), isCurrent, MaterialTheme.typography.titleMedium, maxLines = 1)
@@ -342,6 +345,7 @@ private fun HeaderContent(row: FlatRow, matcher: TextMatcher?, isCurrent: Boolea
             else -> row.node.badge ?: row.node.children.size.toString()
         }
         Badge(badge, strong = matcher != null && row.subtreeMatches > 0)
+        if (row.node.actions.isNotEmpty()) RowActionsMenu(row.node, onAction, onCopy)
         Icon(Icons.Rounded.KeyboardArrowDown, if (row.expanded) "Collapse" else "Expand", Modifier.padding(start = 6.dp).rotate(angle), tint = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
@@ -349,45 +353,77 @@ private fun HeaderContent(row: FlatRow, matcher: TextMatcher?, isCurrent: Boolea
 @Composable
 private fun LeafOrGroupContent(
     row: FlatRow, matcher: TextMatcher?, isCurrent: Boolean, opened: Boolean,
-    onDetails: () -> Unit, onCopy: () -> Unit, onShare: () -> Unit,
+    onTruncated: (Boolean) -> Unit, onAction: (NodeAction) -> Unit, onCopy: () -> Unit,
 ) {
     val n = row.node
     val indent = 16.dp + 18.dp * row.depth
     val angle by animateFloatAsState(if (row.expanded) 90f else 0f, label = "chevron")
-    Column(Modifier.padding(start = indent, end = 14.dp, top = 10.dp, bottom = 10.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            if (row.expandable) Icon(
-                Icons.AutoMirrored.Rounded.KeyboardArrowRight, null,
-                Modifier.size(20.dp).rotate(angle), tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            KeyValueLayout(Modifier.weight(1f)) {
-                HighlightedText(
-                    n.label, matcher, isCurrent = isCurrent && (matcher?.matches(n.label) == true),
-                    style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1,
+    var labelCut by remember(row.key) { mutableStateOf(false) }
+    var valueCut by remember(row.key) { mutableStateOf(false) }
+    val full = opened && !row.expandable
+    Row(Modifier.padding(start = indent, end = if (n.actions.isEmpty()) 14.dp else 0.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f).padding(vertical = 10.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (row.expandable) Icon(
+                    Icons.AutoMirrored.Rounded.KeyboardArrowRight, null,
+                    Modifier.size(20.dp).rotate(angle), tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 val v = n.value ?: if (row.expandable) (n.badge ?: n.children.size.toString()) else ""
-                HighlightedText(
-                    v, matcher, isCurrent = isCurrent && (matcher?.matches(n.value) == true),
-                    style = ValueTextStyle, color = MaterialTheme.colorScheme.primary, maxLines = 1, textAlign = TextAlign.End,
-                )
+                if (full) {
+                    // Opened: label and value wrap in full, one above the other.
+                    Column(Modifier.weight(1f)) {
+                        SelectionContainer { HighlightedText(n.label, matcher, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                        if (v.isNotEmpty()) SelectionContainer { HighlightedText(v, matcher, style = ValueTextStyle, color = MaterialTheme.colorScheme.primary) }
+                    }
+                } else KeyValueLayout(Modifier.weight(1f)) {
+                    HighlightedText(
+                        n.label, matcher, isCurrent = isCurrent && (matcher?.matches(n.label) == true),
+                        style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1,
+                        onTextLayout = { labelCut = it.hasVisualOverflow; onTruncated(labelCut || valueCut) },
+                    )
+                    HighlightedText(
+                        v, matcher, isCurrent = isCurrent && (matcher?.matches(n.value) == true),
+                        style = ValueTextStyle, color = MaterialTheme.colorScheme.primary, maxLines = 1, textAlign = TextAlign.End,
+                        onTextLayout = { valueCut = it.hasVisualOverflow; onTruncated(labelCut || valueCut) },
+                    )
+                }
             }
-        }
-        if (opened && !row.expandable) {
-            Spacer(Modifier.height(8.dp))
-            if (!n.value.isNullOrEmpty()) SelectionContainer {
-                HighlightedText(n.value, matcher, style = ValueTextStyle, color = MaterialTheme.colorScheme.onSurface)
-            }
-            n.detail?.let {
-                Spacer(Modifier.height(6.dp))
+            if (full) n.detail?.let {
+                Spacer(Modifier.height(4.dp))
                 Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 6.dp)) {
-                AssistChip(onClick = onCopy, label = { Text("Copy") }, leadingIcon = { Icon(Icons.Rounded.ContentCopy, null, Modifier.size(16.dp)) })
-                AssistChip(onClick = onShare, label = { Text("Share") }, leadingIcon = { Icon(Icons.Rounded.Share, null, Modifier.size(16.dp)) })
-                AssistChip(onClick = onDetails, label = { Text("Details") }, leadingIcon = { Icon(Icons.Rounded.Info, null, Modifier.size(16.dp)) })
+        }
+        if (n.actions.isNotEmpty()) RowActionsMenu(n, onAction, onCopy)
+    }
+}
+
+/** Trailing ⋮ for rows with actions: every action plus Copy. */
+@Composable
+private fun RowActionsMenu(n: InfoNode, onAction: (NodeAction) -> Unit, onCopy: () -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    Box {
+        IconButton(onClick = { open = true }) { Icon(Icons.Rounded.MoreVert, "Actions for ${n.label}", tint = MaterialTheme.colorScheme.onSurfaceVariant) }
+        androidx.compose.material3.DropdownMenu(open, onDismissRequest = { open = false }) {
+            n.actions.forEach { a ->
+                androidx.compose.material3.DropdownMenuItem(
+                    text = { Text(a.label) },
+                    leadingIcon = { Icon(actionIcon(a.kind), null) },
+                    onClick = { open = false; onAction(a) },
+                )
             }
+            androidx.compose.material3.DropdownMenuItem(
+                text = { Text("Copy") }, leadingIcon = { Icon(Icons.Rounded.ContentCopy, null) },
+                onClick = { open = false; onCopy() },
+            )
         }
     }
+}
+
+private fun actionIcon(k: ActionKind) = when (k) {
+    ActionKind.APP_INFO -> Icons.Rounded.Info
+    ActionKind.LAUNCH_APP -> Icons.AutoMirrored.Rounded.OpenInNew
+    ActionKind.SETTINGS -> Icons.Rounded.Settings
+    ActionKind.URL -> Icons.Rounded.Language
 }
 
 /**
@@ -415,6 +451,31 @@ fun KeyValueLayout(modifier: Modifier = Modifier, content: @Composable () -> Uni
         layout(w, h) {
             lp.placeRelative(0, (h - lp.height) / 2)
             vp.placeRelative(w - valueW, (h - vp.height) / 2)
+        }
+    }
+}
+
+/** "Show: Version ▾" menu that picks which compact value appears to the right of each row. */
+@Composable
+private fun ValueChoiceRow(choices: List<String>, selected: String?, onPick: (String) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text("Show", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Box(Modifier.padding(start = 8.dp)) {
+            androidx.compose.material3.FilterChip(
+                selected = true, onClick = { open = true },
+                label = { Text(selected ?: choices.first()) },
+                trailingIcon = { Icon(Icons.Rounded.KeyboardArrowDown, "Choose value", Modifier.size(18.dp)) },
+            )
+            androidx.compose.material3.DropdownMenu(open, onDismissRequest = { open = false }) {
+                choices.forEach { c ->
+                    androidx.compose.material3.DropdownMenuItem(
+                        text = { Text(c) },
+                        leadingIcon = { if (c == selected) Icon(Icons.Rounded.Check, null) },
+                        onClick = { open = false; onPick(c) },
+                    )
+                }
+            }
         }
     }
 }

@@ -58,8 +58,8 @@ private val batteryPlug = mapOf(0 to "unplugged", 1 to "AC", 2 to "USB", 4 to "w
 fun batteryInfo(context: Context): Flow<List<InfoNode>> = batteryFlow(context).mapFlow { b ->
     val bm = context.getSystemService(BatteryManager::class.java)
     info {
-        group("State") {
-            item("Level", pct(b.level))
+        group("State", actions = SysActions.batteryUsage(context) + SysActions.batterySaver(context)) {
+            item("Level", pct(b.level), actions = SysActions.batteryUsage(context))
             item("Status", batteryStatus[b.status] ?: b.status.toString())
             item("Plugged", batteryPlug[b.plugged] ?: b.plugged.toString())
             item("Health", batteryHealth[b.health] ?: b.health.toString())
@@ -84,15 +84,15 @@ fun batteryInfo(context: Context): Flow<List<InfoNode>> = batteryFlow(context).m
 fun locationInfo(context: Context): List<InfoNode> {
     val lm = context.getSystemService(LocationManager::class.java)
     return info {
-        group("Location") {
-            if (Build.VERSION.SDK_INT >= 28) item("Location enabled", lm.isLocationEnabled)
+        group("Location", actions = SysActions.location(context)) {
+            if (Build.VERSION.SDK_INT >= 28) item("Location enabled", lm.isLocationEnabled, actions = SysActions.location(context))
             if (Build.VERSION.SDK_INT >= 28) item("GNSS hardware", lm.gnssHardwareModelName)
             if (Build.VERSION.SDK_INT >= 28) item("GNSS hardware year", lm.gnssYearOfHardware)
             if (Build.VERSION.SDK_INT >= 30) item("GNSS capabilities", lm.gnssCapabilities.toString())
         }
-        group("Providers") {
+        group("Providers", actions = SysActions.location(context)) {
             lm.allProviders.forEach { p ->
-                item(p, if (lm.isProviderEnabled(p)) "enabled" else "disabled")
+                item(p, if (lm.isProviderEnabled(p)) "enabled" else "disabled", actions = SysActions.location(context))
             }
         }
     }
@@ -145,9 +145,9 @@ fun audioInfo(context: Context): List<InfoNode> {
     val streams = listOf("Voice call" to AudioManager.STREAM_VOICE_CALL, "Ring" to AudioManager.STREAM_RING, "Music" to AudioManager.STREAM_MUSIC,
         "Alarm" to AudioManager.STREAM_ALARM, "Notification" to AudioManager.STREAM_NOTIFICATION, "System" to AudioManager.STREAM_SYSTEM)
     return info {
-        group("State") {
+        group("State", actions = SysActions.sound(context)) {
             item("Mode", when (am.mode) { 0 -> "normal"; 1 -> "ringtone"; 2 -> "in call"; 3 -> "in communication"; else -> am.mode.toString() })
-            item("Ringer", when (am.ringerMode) { 0 -> "silent"; 1 -> "vibrate"; else -> "normal" })
+            item("Ringer", when (am.ringerMode) { 0 -> "silent"; 1 -> "vibrate"; else -> "normal" }, actions = SysActions.sound(context))
             item("Music active", am.isMusicActive)
             item("Microphone muted", am.isMicrophoneMute)
             item("Output sample rate", am.getProperty(AudioManager.PROPERTY_OUTPUT_SAMPLE_RATE))
@@ -155,16 +155,17 @@ fun audioInfo(context: Context): List<InfoNode> {
             item("Low latency", context.packageManager.hasSystemFeature("android.hardware.audio.low_latency"))
             item("Pro audio", context.packageManager.hasSystemFeature("android.hardware.audio.pro"))
         }
-        group("Volumes") { streams.forEach { (n, s) -> item(n, "${am.getStreamVolume(s)} / ${am.getStreamMaxVolume(s)}") } }
+        group("Volumes", actions = SysActions.sound(context)) { streams.forEach { (n, s) -> item(n, "${am.getStreamVolume(s)} / ${am.getStreamMaxVolume(s)}", actions = SysActions.sound(context)) } }
         group("Output devices") { am.getDevices(AudioManager.GET_DEVICES_OUTPUTS).forEach { add(device(it)) } }
         group("Input devices") { am.getDevices(AudioManager.GET_DEVICES_INPUTS).forEach { add(device(it)) } }
     }
 }
 
-fun inputInfo(): List<InfoNode> {
+fun inputInfo(context: Context): List<InfoNode> {
     val sources = intConstants(InputDevice::class.java, "SOURCE_").filterValues { it != "ANY" && it != "UNKNOWN" && !it.startsWith("CLASS_") }
     return InputDevice.getDeviceIds().toList().mapNotNull { InputDevice.getDevice(it) }.map { d ->
-        InfoNode(d.name, if (d.isVirtual) "virtual" else "id ${d.id}", children = info {
+        val acts = if (d.keyboardType == InputDevice.KEYBOARD_TYPE_ALPHABETIC && !d.isVirtual) SysActions.hardKeyboard(context) else emptyList()
+        InfoNode(d.name, if (d.isVirtual) "virtual" else "id ${d.id}", actions = acts, children = info {
             item("Descriptor", d.descriptor)
             item("Vendor / product", "0x%04x / 0x%04x".format(d.vendorId, d.productId))
             item("Sources", sources.filter { (bits, _) -> bits != 0 && d.sources and bits == bits }.values.sorted())

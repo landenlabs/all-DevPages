@@ -11,11 +11,23 @@ import android.os.Environment
 import android.os.Process
 import android.os.StatFs
 import android.os.storage.StorageManager
+import com.landenlabs.all_devpages.model.ActionKind
 import com.landenlabs.all_devpages.model.InfoNode
+import com.landenlabs.all_devpages.model.NodeAction
 import com.landenlabs.all_devpages.model.info
 import java.io.File
 import java.text.DateFormat
 import java.util.Date
+
+const val PKG_VERSION = "Version"
+const val PKG_APK_SIZE = "Apk size"
+const val PKG_INSTALLED = "Installed date"
+const val PKG_UPDATED = "Updated date"
+const val PKG_MIN_SDK = "Min SDK"
+const val PKG_TARGET_SDK = "Target SDK"
+val PACKAGE_VALUE_CHOICES = listOf(PKG_VERSION, PKG_APK_SIZE, PKG_INSTALLED, PKG_UPDATED, PKG_MIN_SDK, PKG_TARGET_SDK)
+
+private fun shortDate(ms: Long): String = if (ms <= 0) "—" else java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(Date(ms))
 
 @Suppress("DEPRECATION")
 fun packagesInfo(context: Context): List<InfoNode> {
@@ -27,7 +39,20 @@ fun packagesInfo(context: Context): List<InfoNode> {
     fun node(p: PackageInfo): InfoNode {
         val ai = p.applicationInfo
         val label = ai?.loadLabel(pm)?.toString() ?: p.packageName
-        return InfoNode(label, p.versionName ?: "—", children = info {
+        val apkBytes = ai?.let { a -> (listOfNotNull(a.sourceDir) + a.splitSourceDirs.orEmpty()).sumOf { File(it).length() } } ?: 0L
+        val alt = buildMap {
+            put(PKG_VERSION, p.versionName ?: "—")
+            put(PKG_APK_SIZE, if (apkBytes > 0) bytes(apkBytes) else "—")
+            put(PKG_INSTALLED, shortDate(p.firstInstallTime))
+            put(PKG_UPDATED, shortDate(p.lastUpdateTime))
+            put(PKG_MIN_SDK, if (Build.VERSION.SDK_INT >= 24 && ai != null) "API ${ai.minSdkVersion}" else "—")
+            put(PKG_TARGET_SDK, ai?.let { "API ${it.targetSdkVersion}" } ?: "—")
+        }
+        val actions = buildList {
+            add(NodeAction("App info", ActionKind.APP_INFO, p.packageName))
+            if (pm.getLaunchIntentForPackage(p.packageName) != null) add(NodeAction("Open app", ActionKind.LAUNCH_APP, p.packageName))
+        }
+        return InfoNode(label, p.versionName ?: "—", alt = alt, actions = actions, children = info {
             item("Package", p.packageName)
             item("Version code", if (Build.VERSION.SDK_INT >= 28) p.longVersionCode else p.versionCode)
             ai?.let { a ->
@@ -39,6 +64,7 @@ fun packagesInfo(context: Context): List<InfoNode> {
                 if (Build.VERSION.SDK_INT >= 26) item("Category", ApplicationInfo.getCategoryTitle(context, a.category)?.toString() ?: "none")
                 item("APK", a.sourceDir)
                 item("APK size", bytes(File(a.sourceDir ?: "").length()))
+                if (!a.splitSourceDirs.isNullOrEmpty()) item("APK size incl. splits", bytes(apkBytes))
                 item("Split APKs", a.splitSourceDirs?.size ?: 0)
                 item("Native libs", a.nativeLibraryDir)
             }
@@ -46,7 +72,7 @@ fun packagesInfo(context: Context): List<InfoNode> {
             item("Updated", df.format(Date(p.lastUpdateTime)))
             if (Build.VERSION.SDK_INT >= 30) runCatching { pm.getInstallSourceInfo(p.packageName).installingPackageName }.getOrNull()?.let { item("Installer", it) }
             val perms = p.requestedPermissions.orEmpty()
-            if (perms.isNotEmpty()) group("Permissions") {
+            if (perms.isNotEmpty()) group("Permissions", actions = listOf(SysActions.appInfo(p.packageName))) {
                 perms.forEachIndexed { i, perm ->
                     val granted = (p.requestedPermissionsFlags?.getOrNull(i) ?: 0) and PackageInfo.REQUESTED_PERMISSION_GRANTED != 0
                     item(perm.removePrefix("android.permission."), if (granted) "granted" else "—")
@@ -67,7 +93,7 @@ fun processInfo(context: Context): List<InfoNode> {
     val limits = runCatching { File("/proc/self/limits").readLines().drop(1) }.getOrDefault(emptyList())
     val mi = Debug.MemoryInfo().also { Debug.getMemoryInfo(it) }
     return info {
-        group("This process") {
+        group("This process", actions = listOf(SysActions.appInfo(context.packageName))) {
             item("PID", Process.myPid())
             item("UID", Process.myUid())
             item("64-bit", Process.is64Bit())
@@ -110,14 +136,14 @@ fun storageInfo(context: Context): List<InfoNode> {
     }.getOrElse { listOf(InfoNode("Unavailable", it.javaClass.simpleName)) }
     fun dirSize(f: File): Long = if (f.isFile) f.length() else f.listFiles()?.sumOf { dirSize(it) } ?: 0
     return info {
-        add(InfoNode("Internal (data)", children = fs(Environment.getDataDirectory())))
-        add(InfoNode("Shared storage", children = fs(Environment.getExternalStorageDirectory())))
-        group("Volumes") {
+        add(InfoNode("Internal (data)", children = fs(Environment.getDataDirectory()), actions = SysActions.storage(context)))
+        add(InfoNode("Shared storage", children = fs(Environment.getExternalStorageDirectory()), actions = SysActions.storage(context)))
+        group("Volumes", actions = SysActions.storage(context)) {
             sm.storageVolumes.forEach { v ->
-                item(v.getDescription(context), listOfNotNull(v.state, if (v.isPrimary) "primary" else null, if (v.isRemovable) "removable" else null, if (v.isEmulated) "emulated" else null).joinToString(" · "))
+                item(v.getDescription(context), actions = if (v.isRemovable) SysActions.memoryCard(context) else SysActions.storage(context), value = listOfNotNull(v.state, if (v.isPrimary) "primary" else null, if (v.isRemovable) "removable" else null, if (v.isEmulated) "emulated" else null).joinToString(" · "))
             }
         }
-        group("This app") {
+        group("This app", actions = listOf(SysActions.appInfo(context.packageName))) {
             item("Files dir", context.filesDir.path)
             item("Files size", bytes(dirSize(context.filesDir)))
             item("Cache dir", context.cacheDir.path)

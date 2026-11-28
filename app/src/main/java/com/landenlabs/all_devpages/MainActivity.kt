@@ -10,6 +10,10 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
+        com.landenlabs.all_devpages.app.Telemetry.init(
+            applicationContext,
+            getSharedPreferences("devpages", MODE_PRIVATE).getBoolean("shareTelemetry", true),
+        )
         setContent { DevPagesApp() }
     }
 }

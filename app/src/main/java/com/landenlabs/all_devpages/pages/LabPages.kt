@@ -91,6 +91,9 @@ import com.landenlabs.all_devpages.data.duration
 import com.landenlabs.all_devpages.data.f1
 import com.landenlabs.all_devpages.data.f2
 import com.landenlabs.all_devpages.data.f3
+import com.landenlabs.all_devpages.data.clockChanges
+import com.landenlabs.all_devpages.data.formatOffset
+import kotlin.math.abs
 import com.landenlabs.all_devpages.data.memoryFlow
 import com.landenlabs.all_devpages.data.rate
 import com.landenlabs.all_devpages.data.sensorFlow
@@ -124,93 +127,6 @@ private fun Adaptive2(first: @Composable () -> Unit, second: @Composable () -> U
         if (maxWidth > 700.dp) Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Box(Modifier.weight(1f)) { first() }; Box(Modifier.weight(1f)) { second() }
         } else Column(verticalArrangement = Arrangement.spacedBy(12.dp)) { first(); second() }
-    }
-}
-
-// ---- Touch -----------------------------------------------------------------------------------
-
-private class TouchStroke(val id: Long, val colorIndex: Int) { val points = mutableStateListOf<Offset>() }
-private data class PointerInfo(val pos: Offset, val pressure: Float, val velocity: Float, val index: Int)
-
-@Composable
-fun TouchPage(host: PageHost) {
-    val dev = LocalDevColors.current
-    val strokes = remember { mutableStateListOf<TouchStroke>() }
-    val active = remember { mutableStateMapOf<Long, PointerInfo>() }
-    var maxPointers by remember { mutableIntStateOf(0) }
-    var grid by remember { mutableStateOf(true) }
-    var nextColor by remember { mutableIntStateOf(0) }
-    val gridColor = MaterialTheme.colorScheme.outlineVariant
-    val measurer = rememberTextMeasurer()
-    val labelColor = MaterialTheme.colorScheme.onSurface
-
-    DevScaffold(
-        title = host.spec.title, onBack = host.onBack, subtitle = "Multi-touch traces · max ${maxPointers} pointers",
-        actions = {
-            IconButton(onClick = { grid = !grid }) { Icon(Icons.Rounded.GridOn, "Grid") }
-            IconButton(onClick = { strokes.clear(); maxPointers = 0 }) { Icon(Icons.Rounded.Delete, "Clear") }
-        },
-    ) {
-        Box(Modifier.fillMaxSize().padding(12.dp).clip(RoundedCornerShape(20.dp)).background(cardColor())) {
-            Canvas(
-                Modifier.fillMaxSize().pointerInput(Unit) {
-                    val last = HashMap<Long, Pair<Offset, Long>>()
-                    awaitPointerEventScope {
-                        while (true) {
-                            val ev = awaitPointerEvent()
-                            ev.changes.forEach { c ->
-                                val id = c.id.value
-                                if (c.pressed) {
-                                    if (!c.previousPressed) {
-                                        strokes += TouchStroke(id, nextColor++)
-                                        if (strokes.size > 40) strokes.removeAt(0)
-                                    }
-                                    strokes.lastOrNull { it.id == id }?.points?.add(c.position)
-                                    val prev = last[id]
-                                    val v = if (prev != null && c.uptimeMillis > prev.second)
-                                        (c.position - prev.first).getDistance() / ((c.uptimeMillis - prev.second) / 1000f) else 0f
-                                    last[id] = c.position to c.uptimeMillis
-                                    val idx = strokes.lastOrNull { it.id == id }?.colorIndex ?: 0
-                                    active[id] = PointerInfo(c.position, c.pressure, v, idx)
-                                } else { active.remove(id); last.remove(id) }
-                                c.consume()
-                            }
-                            maxPointers = maxOf(maxPointers, active.size)
-                        }
-                    }
-                },
-            ) {
-                if (grid) {
-                    val step = 48.dp.toPx()
-                    var x = step; while (x < size.width) { drawLine(gridColor, Offset(x, 0f), Offset(x, size.height), 1f); x += step }
-                    var y = step; while (y < size.height) { drawLine(gridColor, Offset(0f, y), Offset(size.width, y), 1f); y += step }
-                }
-                strokes.forEach { s ->
-                    if (s.points.size > 1) {
-                        val p = Path().apply { moveTo(s.points[0].x, s.points[0].y); s.points.drop(1).forEach { lineTo(it.x, it.y) } }
-                        drawPath(p, dev.series[s.colorIndex % dev.series.size].copy(alpha = .8f), style = Stroke(6.dp.toPx(), cap = StrokeCap.Round))
-                    }
-                }
-                active.forEach { (id, p) ->
-                    val c = dev.series[p.index % dev.series.size]
-                    val r = (24 + 30 * p.pressure.coerceIn(0f, 1f)).dp.toPx()
-                    drawLine(c.copy(alpha = .35f), Offset(p.pos.x, 0f), Offset(p.pos.x, size.height), 2f)
-                    drawLine(c.copy(alpha = .35f), Offset(0f, p.pos.y), Offset(size.width, p.pos.y), 2f)
-                    drawCircle(c, r, p.pos, style = Stroke(3.dp.toPx()))
-                    drawText(measurer, "#$id", p.pos + Offset(r + 6f, -r), TextStyle(color = labelColor, fontSize = 13.sp))
-                }
-            }
-            Surface(color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = .9f), shape = RoundedCornerShape(12.dp), modifier = Modifier.padding(10.dp)) {
-                Column(Modifier.padding(10.dp)) {
-                    Text("pointers ${active.size} · max $maxPointers", style = ValueTextStyle)
-                    active.entries.sortedBy { it.key }.forEach { (id, p) ->
-                        Text("#$id  ${p.pos.x.toInt()},${p.pos.y.toInt()}  p=${f2(p.pressure)}  v=${(p.velocity / 1000).let { f1(it) }}k px/s",
-                            style = ValueTextStyle, color = dev.series[p.index % dev.series.size])
-                    }
-                    if (active.isEmpty()) Text("Touch with one or more fingers", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-            }
-        }
     }
 }
 
@@ -252,10 +168,17 @@ fun TimersPage(host: PageHost) {
                 Spacer(Modifier.height(8.dp))
                 ValueLine("UTC", utc.format(Date(now)))
                 ValueLine("Time zone", "${TimeZone.getDefault().id} (${TimeZone.getDefault().getDisplayName(TimeZone.getDefault().inDaylightTime(Date(now)), TimeZone.SHORT)})")
+                val zone = java.time.ZoneId.systemDefault()
+                val nowInstant = java.time.Instant.ofEpochMilli(now)
+                val offsetNow = zone.rules.getOffset(nowInstant)
+                val dstNow = zone.rules.isDaylightSavings(nowInstant)
+                ValueLine("UTC offset", "UTC${formatOffset(offsetNow)}" + if (dstNow) " (daylight)" else " (standard)")
+                ValueLine("Standard offset", "UTC${formatOffset(zone.rules.getStandardOffset(nowInstant))}")
                 ValueLine("Epoch ms", now.toString())
                 ValueLine("elapsedRealtime", duration(SystemClock.elapsedRealtime()))
                 ValueLine("uptimeMillis", duration(SystemClock.uptimeMillis()))
             }
+            DaylightSavingCard(now)
             Adaptive2(
                 first = {
                     TitledCard("Stopwatch") {
@@ -296,6 +219,54 @@ fun TimersPage(host: PageHost) {
                     }
                 },
             )
+        }
+    }
+}
+
+/** Daylight / standard time switches for this year and next, in the device time zone. */
+@Composable
+private fun DaylightSavingCard(nowMs: Long) {
+    val zone = java.time.ZoneId.systemDefault()
+    val thisYear = java.time.Year.now(zone).value
+    val changes = remember(zone, thisYear) { clockChanges(zone, thisYear..thisYear + 1) }
+    val nowInstant = java.time.Instant.ofEpochMilli(nowMs)
+    val next = changes.firstOrNull { it.instant > nowInstant }
+    val dateFmt = java.time.format.DateTimeFormatter.ofPattern("EEE, MMM d yyyy", Locale.getDefault())
+    val timeFmt = java.time.format.DateTimeFormatter.ofPattern("HH:mm", Locale.getDefault())
+    TitledCard("Daylight saving time · ${zone.id}") {
+        if (changes.isEmpty()) {
+            Text("No daylight saving time in $thisYear or ${thisYear + 1}. The offset stays UTC${formatOffset(zone.rules.getOffset(nowInstant))} all year.",
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
+            return@TitledCard
+        }
+        changes.groupBy { it.year }.forEach { (year, list) ->
+            Text("$year", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 6.dp))
+            list.forEach { c ->
+                val isNext = c == next
+                val past = c.instant <= nowInstant
+                Column(Modifier.fillMaxWidth().padding(vertical = 3.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(if (c.toDaylight) "Daylight time starts" else "Standard time starts",
+                            style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f),
+                            color = if (past) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface)
+                        if (isNext) {
+                            val days = java.time.Duration.between(nowInstant, c.instant).toDays()
+                            Surface(shape = RoundedCornerShape(8.dp), color = MaterialTheme.colorScheme.primaryContainer) {
+                                Text(if (days == 0L) "next · today" else "next · in $days day${if (days == 1L) "" else "s"}",
+                                    style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp))
+                            }
+                        } else if (past) Text("passed", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    Text(
+                        "${c.localBefore.format(dateFmt)} · ${c.localBefore.format(timeFmt)} → ${c.localAfter.format(timeFmt)} · " +
+                            "UTC${formatOffset(c.offsetBefore)} → UTC${formatOffset(c.offsetAfter)}" +
+                            " (clocks ${if (c.offsetAfter.totalSeconds > c.offsetBefore.totalSeconds) "forward" else "back"} " +
+                            "${abs(c.offsetAfter.totalSeconds - c.offsetBefore.totalSeconds) / 60} min)",
+                        style = ValueTextStyle, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
         }
     }
 }

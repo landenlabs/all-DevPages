@@ -31,6 +31,7 @@ import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.Vibration
 import androidx.compose.material.icons.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.Wifi
+import com.landenlabs.all_devpages.data.SysActions
 import com.landenlabs.all_devpages.data.attributesInfo
 import com.landenlabs.all_devpages.data.audioInfo
 import com.landenlabs.all_devpages.data.batteryInfo
@@ -44,6 +45,7 @@ import com.landenlabs.all_devpages.data.featureInfo
 import com.landenlabs.all_devpages.data.inputInfo
 import com.landenlabs.all_devpages.data.interfacesInfo
 import com.landenlabs.all_devpages.data.locationInfo
+import com.landenlabs.all_devpages.data.PACKAGE_VALUE_CHOICES
 import com.landenlabs.all_devpages.data.packagesInfo
 import com.landenlabs.all_devpages.data.processInfo
 import com.landenlabs.all_devpages.data.rate
@@ -69,7 +71,7 @@ object Pages {
     val all: List<PageSpec> = listOf(
         // ---- Device
         PageSpec("build", Section.DEVICE, "Build", "android.os.Build fields, version, ABIs", Icons.Rounded.Build,
-            InfoContent(staticSource { buildInfo() })),
+            InfoContent(staticSource { buildInfo(it) })),
         PageSpec("system", Section.DEVICE, "System", "Memory, CPU, power, locale, configuration", Icons.Rounded.Computer,
             InfoContent(staticSource { systemInfo(it) })),
         PageSpec("props", Section.DEVICE, "Properties", "System properties (getprop)", Icons.Rounded.Tune,
@@ -93,28 +95,29 @@ object Pages {
         PageSpec("audio", Section.HARDWARE, "Audio", "Volumes, devices, sample rates", Icons.Rounded.VolumeUp,
             InfoContent(staticSource { audioInfo(it) })),
         PageSpec("input", Section.HARDWARE, "Input devices", "Touchscreens, keys, styluses", Icons.Rounded.Keyboard,
-            InfoContent(staticSource { inputInfo() })),
+            InfoContent(staticSource { inputInfo(it) })),
 
         // ---- Network
         PageSpec("connectivity", Section.NETWORK, "Connectivity", "Active network, capabilities, Wi-Fi", Icons.Rounded.Wifi,
             InfoContent(staticSource { connectivityInfo(it) })),
         PageSpec("interfaces", Section.NETWORK, "Interfaces", "Network interfaces and addresses", Icons.Rounded.SettingsEthernet,
-            InfoContent(staticSource { interfacesInfo() })),
+            InfoContent(staticSource { interfacesInfo(it) })),
         PageSpec("traffic", Section.NETWORK, "Traffic", "Live bytes and rates (TrafficStats)", Icons.Rounded.DataUsage,
-            InfoContent({ trafficFlow(1000).map { t ->
+            InfoContent({ ctx -> trafficFlow(1000).map { t ->
                 info {
-                    group("Rates") { item("Receive", rate(t.rxRate)); item("Transmit", rate(t.txRate)) }
-                    group("Since boot") {
+                    group("Rates", actions = SysActions.dataUsage(ctx)) { item("Receive", rate(t.rxRate)); item("Transmit", rate(t.txRate)) }
+                    group("Since boot", actions = SysActions.dataUsage(ctx)) {
                         item("Total received", bytes(t.rxBytes)); item("Total sent", bytes(t.txBytes))
                         item("Mobile received", bytes(t.mobileRx)); item("Mobile sent", bytes(t.mobileTx))
                     }
-                    group("This app") { item("Received", bytes(t.appRx)); item("Sent", bytes(t.appTx)) }
+                    group("This app", actions = listOf(SysActions.appInfo(ctx.packageName))) { item("Received", bytes(t.appRx)); item("Sent", bytes(t.appTx)) }
                 }
             } }, live = true, header = { TrafficHeader() })),
 
         // ---- Apps & storage
         PageSpec("packages", Section.APPS, "Packages", "Installed apps, versions, permissions", Icons.Rounded.Apps,
-            InfoContent(staticSource { packagesInfo(it) })),
+            InfoContent(staticSource { packagesInfo(it) }, valueChoices = PACKAGE_VALUE_CHOICES,
+                note = "Long-press an app (or use ⋮) for App info: force stop, uninstall, permissions, storage.")),
         PageSpec("process", Section.APPS, "This process", "PID, memory, limits, exit reasons", Icons.Rounded.Memory,
             InfoContent(staticSource { processInfo(it) },
                 note = "Android 7+ hides other apps' processes, so only this app's process is shown.")),

@@ -21,11 +21,23 @@ class AppState(context: Context) {
     var openRequest by mutableStateOf<OpenRequest?>(null)
     var paletteOpen by mutableStateOf(false)
     var appearanceOpen by mutableStateOf(false)
+    var aboutOpen by mutableStateOf(false)
+    var privacyOpen by mutableStateOf(false)
 
     var themeMode by mutableStateOf(runCatching { ThemeMode.valueOf(prefs.getString("themeMode", "")!!) }.getOrDefault(ThemeMode.SYSTEM))
         private set
     var palette by mutableStateOf(runCatching { Palette.valueOf(prefs.getString("palette", "")!!) }.getOrDefault(Palette.DYNAMIC))
         private set
+
+    /** "Share usage and crash reports" (Firebase); on by default, off stops all uploads. */
+    var shareTelemetry by mutableStateOf(prefs.getBoolean("shareTelemetry", true))
+        private set
+
+    fun updateTelemetry(on: Boolean) {
+        shareTelemetry = on
+        prefs.edit { putBoolean("shareTelemetry", on) }
+        Telemetry.setEnabled(on)
+    }
 
     fun updateTheme(mode: ThemeMode = themeMode, palette: Palette = this.palette) {
         themeMode = mode; this.palette = palette

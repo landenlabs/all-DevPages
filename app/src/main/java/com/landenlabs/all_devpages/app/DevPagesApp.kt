@@ -121,6 +121,7 @@ private fun AppContent(app: AppState) {
                 }
             },
         ) {
+            LaunchedEffect(dest) { if (dest == HOME) Telemetry.screen("home", "home") }
             if (dest == HOME) {
                 HomeScreen(
                     app = app,
@@ -128,6 +129,7 @@ private fun AppContent(app: AppState) {
                     onOpenSection = { dest = it.name },
                     onSearch = { app.paletteOpen = true },
                     onAppearance = { app.appearanceOpen = true },
+                    onAbout = { app.aboutOpen = true },
                 )
             } else {
                 val section = Section.valueOf(dest)
@@ -137,6 +139,8 @@ private fun AppContent(app: AppState) {
             }
         }
         if (app.appearanceOpen) AppearanceSheet(app) { app.appearanceOpen = false }
+        if (app.aboutOpen) AboutDialog(app, onDismiss = { app.aboutOpen = false }, onPrivacy = { app.privacyOpen = true })
+        if (app.privacyOpen) PrivacyDialog { app.privacyOpen = false }
         if (app.paletteOpen) {
             GlobalSearchDialog(
                 app = app,
@@ -201,6 +205,7 @@ private fun SectionScreen(section: Section, app: AppState, onExit: () -> Unit, o
 
 @Composable
 fun PageScreen(host: PageHost) {
+    LaunchedEffect(host.spec.id) { Telemetry.screen(host.spec.id, host.spec.section.name.lowercase()) }
     when (val c = host.spec.content) {
         is InfoContent -> InfoTreeScreen(host, c)
         is CustomContent -> c.content(host)

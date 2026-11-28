@@ -28,6 +28,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.BatteryStd
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.rounded.Contrast
 import androidx.compose.material.icons.rounded.Memory
 import androidx.compose.material.icons.rounded.PhoneAndroid
@@ -68,7 +69,7 @@ import com.landenlabs.all_devpages.ui.theme.LocalDevColors
 
 /** Dashboard: device chip, search entry, live tiles, sections and pinned pages. */
 @Composable
-fun HomeScreen(app: AppState, onOpenPage: (PageSpec) -> Unit, onOpenSection: (Section) -> Unit, onSearch: () -> Unit, onAppearance: () -> Unit) {
+fun HomeScreen(app: AppState, onOpenPage: (PageSpec) -> Unit, onOpenSection: (Section) -> Unit, onSearch: () -> Unit, onAppearance: () -> Unit, onAbout: () -> Unit) {
     val context = LocalContext.current
     val dev = LocalDevColors.current
     val battery by remember { batteryFlow(context) }.collectAsStateWithLifecycle(null)
@@ -94,6 +95,7 @@ fun HomeScreen(app: AppState, onOpenPage: (PageSpec) -> Unit, onOpenSection: (Se
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("DevPages", style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
                     androidx.compose.material3.IconButton(onClick = onAppearance) { Icon(Icons.Rounded.Contrast, "Appearance and contrast") }
+                    androidx.compose.material3.IconButton(onClick = onAbout) { Icon(Icons.Outlined.Info, "About DevPages") }
                 }
                 Spacer(Modifier.height(8.dp))
                 Surface(shape = RoundedCornerShape(10.dp), color = MaterialTheme.colorScheme.primaryContainer) {

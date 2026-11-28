@@ -50,4 +50,15 @@ class ContrastTest {
         assertTrue(contrastRatio(Color.White, Color(0xFFB3360C)) >= Wcag.AA_TEXT)
         assertTrue(contrastRatio(Color.White, Color(0xFF7A2600)) >= Wcag.AAA_TEXT)
     }
+
+    /** Full-screen Touch grid: arrows (graphics, 3:1) on both checker squares; labels (text, AA). */
+    @Test fun touchFullScreenColors() {
+        val squares = listOf(Color(0xFF000000), Color(0xFF333333))
+        listOf(Color(0xFF4CAF50), Color(0xFFFF4081), Color(0xFFFF3B30)).forEach { c ->
+            squares.forEach { sq -> assertTrue("$c on $sq = ${contrastRatio(c, sq)}", contrastRatio(c, sq) >= Wcag.UI_GRAPHIC) }
+        }
+        // Label: white on 85% black over the lighter square.
+        val label = androidx.compose.ui.graphics.lerp(Color(0xFF333333), Color.Black, 0.85f)
+        assertTrue(contrastRatio(Color.White, label) >= Wcag.AAA_TEXT)
+    }
 }

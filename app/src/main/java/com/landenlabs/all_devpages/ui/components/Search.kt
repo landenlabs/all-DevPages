@@ -104,6 +104,7 @@ fun HighlightedText(
     color: androidx.compose.ui.graphics.Color = androidx.compose.ui.graphics.Color.Unspecified,
     maxLines: Int = Int.MAX_VALUE,
     textAlign: androidx.compose.ui.text.style.TextAlign? = null,
+    onTextLayout: ((androidx.compose.ui.text.TextLayoutResult) -> Unit)? = null,
 ) {
     val dev = LocalDevColors.current
     val annotated: AnnotatedString = remember(text, matcher, isCurrent, dev) {
@@ -118,6 +119,7 @@ fun HighlightedText(
     Text(
         annotated, modifier = modifier, style = style, color = color, maxLines = maxLines,
         overflow = TextOverflow.Ellipsis, textAlign = textAlign,
+        onTextLayout = { onTextLayout?.invoke(it) },
     )
 }
 

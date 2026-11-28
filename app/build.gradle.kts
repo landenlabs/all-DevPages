@@ -6,6 +6,17 @@ plugins {
     alias(libs.plugins.kotlin.compose)
 }
 
+// Firebase (Analytics + Crashlytics) activates only when app/google-services.json is present.
+// Register com.landenlabs.all_devpages in the Firebase console and drop the file in app/.
+// Without it the app still builds; Firebase stays dormant (see Telemetry.kt).
+val hasFirebaseConfig = file("google-services.json").exists()
+if (hasFirebaseConfig) {
+    apply(plugin = libs.plugins.google.services.get().pluginId)
+    apply(plugin = libs.plugins.firebase.crashlytics.get().pluginId)
+} else {
+    logger.warn("all-DevPages: app/google-services.json missing - Firebase Analytics/Crashlytics disabled in this build")
+}
+
 android {
     namespace = "com.landenlabs.all_devpages"
     // AndroidX 2026.11 libraries require compiling against API 37; runtime target stays 36.
@@ -17,6 +28,7 @@ android {
         targetSdk = 36
         versionCode = 10000
         versionName = "1.0.0"
+        buildConfigField("boolean", "FIREBASE_CONFIGURED", hasFirebaseConfig.toString())
     }
 
     signingConfigs {
@@ -47,6 +59,9 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 
+    // docs/privacy.html is the single source for the web (GitHub Pages) and in-app policy.
+    sourceSets.getByName("main").assets.srcDir("../docs")
+
     buildFeatures {
         compose = true
         buildConfig = true
@@ -71,6 +86,10 @@ dependencies {
     implementation(libs.adaptive.layout)
     implementation(libs.adaptive.navigation)
     debugImplementation(libs.compose.ui.tooling)
+
+    implementation(platform(libs.firebase.bom))
+    implementation(libs.firebase.analytics)
+    implementation(libs.firebase.crashlytics)
 
     testImplementation(libs.junit)
 }

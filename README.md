@@ -17,6 +17,19 @@ A Kotlin + Jetpack Compose (Material 3) rewrite of the legacy `all-DevTool`.
 Release signing reads optional `release.properties` (keyStore, keyStorePassword, keyAlias,
 keyAliasPassword) from the project root. It is git-ignored; keep passwords out of the repo.
 
+## Firebase (Analytics + Crashlytics)
+
+1. In the Firebase console (existing `all-devtool` project or a new one), add an Android app
+   with package `com.landenlabs.all_devpages`.
+2. Download its `google-services.json` into `app/`.
+3. Build. The Google Services and Crashlytics plugins apply only when that file exists;
+   without it the build logs a warning and Firebase stays dormant.
+
+Collection starts **off** in the manifest and `Telemetry.init()` turns it on only if the user
+setting *About › Share usage and crash reports* is on (default on). Only screen names are
+logged. The advertising ID and ad-attribution permissions are removed in the manifest.
+Keep `docs/privacy.html` in sync if what is collected changes.
+
 ## Layout
 
 | Path | What |

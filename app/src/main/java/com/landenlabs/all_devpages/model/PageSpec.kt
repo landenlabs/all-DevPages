@@ -35,6 +35,11 @@ class InfoContent(
     val startCollapsed: Boolean = false,
     /** Optional note shown above the data (limits, permissions). */
     val note: String? = null,
+    /**
+     * Names of alternate compact values a row can show (InfoNode.alt). The first is the
+     * default and maps to InfoNode.value. Shows a "Show: ▾" menu when not empty.
+     */
+    val valueChoices: List<String> = emptyList(),
     /** Optional composable above the tree (meters, charts, toggles). */
     val header: (@Composable () -> Unit)? = null,
 ) : PageContent

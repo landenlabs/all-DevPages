@@ -14,26 +14,35 @@ data class InfoNode(
     val detail: String? = null,
     val children: List<InfoNode> = emptyList(),
     val badge: String? = null,
+    /** Alternate compact values keyed by choice name (see InfoContent.valueChoices). */
+    val alt: Map<String, String> = emptyMap(),
+    /** Things the user can do with this row; the first one runs on long-press. */
+    val actions: List<NodeAction> = emptyList(),
 ) {
     val hasChildren: Boolean get() = children.isNotEmpty()
 }
+
+enum class ActionKind { APP_INFO, LAUNCH_APP, SETTINGS, URL }
+
+/** A row action, kept as plain data (resolved to an Intent by the UI). */
+data class NodeAction(val label: String, val kind: ActionKind, val target: String, val pkg: String? = null)
 
 /** Small DSL so providers read like a table of contents. */
 class InfoBuilder {
     val nodes = mutableListOf<InfoNode>()
 
-    fun item(label: String, value: Any?, detail: String? = null) {
-        nodes += InfoNode(label, value.toDisplay(), detail)
+    fun item(label: String, value: Any?, detail: String? = null, actions: List<NodeAction> = emptyList()) {
+        nodes += InfoNode(label, value.toDisplay(), detail, actions = actions)
     }
 
     /** Adds a row whose value comes from [block]; any exception becomes the row value. */
-    fun safe(label: String, detail: String? = null, block: () -> Any?) {
-        item(label, runCatching(block).getOrElse { "⚠ ${it.javaClass.simpleName}" }, detail)
+    fun safe(label: String, detail: String? = null, actions: List<NodeAction> = emptyList(), block: () -> Any?) {
+        item(label, runCatching(block).getOrElse { "⚠ ${it.javaClass.simpleName}" }, detail, actions)
     }
 
-    fun group(label: String, value: Any? = null, detail: String? = null, block: InfoBuilder.() -> Unit) {
+    fun group(label: String, value: Any? = null, detail: String? = null, actions: List<NodeAction> = emptyList(), block: InfoBuilder.() -> Unit) {
         val kids = InfoBuilder().apply(block).nodes
-        nodes += InfoNode(label, value?.toDisplay(), detail, kids, badge = kids.size.toString())
+        nodes += InfoNode(label, value?.toDisplay(), detail, kids, badge = kids.size.toString(), actions = actions)
     }
 
     fun add(node: InfoNode) { nodes += node }
@@ -51,6 +60,10 @@ fun Any?.toDisplay(): String = when (this) {
     is String -> this
     else -> toString()
 }
+
+/** Swaps each node's value for its [choice] alternate, when it has one. */
+fun List<InfoNode>.withValueChoice(choice: String?): List<InfoNode> =
+    if (choice == null) this else map { n -> n.copy(value = n.alt[choice] ?: n.value, children = n.children.withValueChoice(choice)) }
 
 /** Renders a tree as indented text for Copy / Share. */
 fun List<InfoNode>.toShareText(title: String): String = buildString {

@@ -29,11 +29,11 @@ private fun staticFields(cls: Class<*>, skip: Set<String> = emptySet()): List<In
         .sortedBy { it.name }
         .map { f -> InfoNode(f.name, runCatching { f.get(null).toDisplay() }.getOrElse { "⚠ ${it.javaClass.simpleName}" }, "${cls.simpleName}.${f.name}") }
 
-fun buildInfo(): List<InfoNode> {
+fun buildInfo(context: Context): List<InfoNode> {
     val versionNames = intConstants(Build.VERSION_CODES::class.java, "")
     return info {
-        group("Build") { staticFields(Build::class.java, setOf("UNKNOWN", "SUPPORTED_ABIS", "SUPPORTED_32_BIT_ABIS", "SUPPORTED_64_BIT_ABIS")).forEach(::add) }
-        group("Version") {
+        group("Build", actions = SysActions.about(context)) { staticFields(Build::class.java, setOf("UNKNOWN", "SUPPORTED_ABIS", "SUPPORTED_32_BIT_ABIS", "SUPPORTED_64_BIT_ABIS")).forEach(::add) }
+        group("Version", actions = SysActions.about(context)) {
             item("Codename", versionNames[Build.VERSION.SDK_INT] ?: Build.VERSION.CODENAME, "Build.VERSION_CODES name for SDK_INT")
             staticFields(Build.VERSION::class.java).forEach(::add)
         }
@@ -80,7 +80,7 @@ fun systemInfo(context: Context): List<InfoNode> {
             item("Heap used (this app)", bytes(mem.appHeap))
             item("Java VM", System.getProperty("java.vm.version"))
         }
-        group("Time") {
+        group("Time", actions = SysActions.date(context)) {
             item("Uptime (incl. sleep)", duration(SystemClock.elapsedRealtime()), "SystemClock.elapsedRealtime()")
             item("Uptime (awake)", duration(SystemClock.uptimeMillis()), "SystemClock.uptimeMillis()")
             item("Time zone", TimeZone.getDefault().id)
@@ -88,7 +88,7 @@ fun systemInfo(context: Context): List<InfoNode> {
             item("24-hour clock", DateFormat.is24HourFormat(context))
             item("Epoch ms", System.currentTimeMillis())
         }
-        group("Locale") {
+        group("Locale", actions = SysActions.locale(context)) {
             val l = Locale.getDefault()
             item("Locale", l.toLanguageTag())
             item("Display name", l.displayName)
@@ -96,12 +96,12 @@ fun systemInfo(context: Context): List<InfoNode> {
             item("Locales", cfg.locales.toLanguageTags())
             item("Layout direction", if (cfg.layoutDirection == 1) "RTL" else "LTR")
         }
-        group("Power") {
-            item("Power save mode", pm.isPowerSaveMode)
+        group("Power", actions = SysActions.batterySaver(context) + SysActions.batteryUsage(context)) {
+            item("Power save mode", pm.isPowerSaveMode, actions = SysActions.batterySaver(context))
             item("Device idle (doze)", pm.isDeviceIdleMode)
             item("Interactive", pm.isInteractive)
             if (Build.VERSION.SDK_INT >= 29) item("Thermal status", constName(intConstants(PowerManager::class.java, "THERMAL_STATUS_"), pm.currentThermalStatus))
-            item("Ignoring battery optimizations", pm.isIgnoringBatteryOptimizations(context.packageName))
+            item("Ignoring battery optimizations", pm.isIgnoringBatteryOptimizations(context.packageName), actions = SysActions.batteryOptimization(context))
         }
         group("Graphics") {
             item("OpenGL ES", am.deviceConfigurationInfo.glEsVersion)
@@ -112,23 +112,23 @@ fun systemInfo(context: Context): List<InfoNode> {
             item("Wide color gamut", cfg.isScreenWideColorGamut)
             item("HDR", cfg.isScreenHdr)
         }
-        group("Configuration") {
+        group("Configuration", actions = SysActions.display(context)) {
             item("Night mode", if (cfg.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES) "dark" else "light")
             item("Orientation", if (cfg.orientation == Configuration.ORIENTATION_LANDSCAPE) "landscape" else "portrait")
             item("Smallest width", "${cfg.smallestScreenWidthDp} dp")
             item("Window size", "${cfg.screenWidthDp} × ${cfg.screenHeightDp} dp")
             item("Density", "${cfg.densityDpi} dpi")
-            item("Font scale", cfg.fontScale)
+            item("Font scale", cfg.fontScale, actions = SysActions.display(context))
             item("Touchscreen", if (cfg.touchscreen == Configuration.TOUCHSCREEN_FINGER) "finger" else "none/stylus")
-            item("Keyboard", when (cfg.keyboard) { Configuration.KEYBOARD_QWERTY -> "qwerty"; Configuration.KEYBOARD_12KEY -> "12-key"; else -> "none" })
+            item("Keyboard", when (cfg.keyboard) { Configuration.KEYBOARD_QWERTY -> "qwerty"; Configuration.KEYBOARD_12KEY -> "12-key"; else -> "none" }, actions = SysActions.keyboard(context))
         }
         group("Security & accessibility") {
             val km = context.getSystemService(KeyguardManager::class.java)
-            item("Device secure (lock set)", km.isDeviceSecure)
+            item("Device secure (lock set)", km.isDeviceSecure, actions = SysActions.security(context))
             item("Android ID", Settings.Secure.getString(context.contentResolver, Settings.Secure.ANDROID_ID), "Per app-signing-key ID")
             val acc = context.getSystemService(AccessibilityManager::class.java)
-            item("Accessibility on", acc.isEnabled)
-            item("Touch exploration", acc.isTouchExplorationEnabled)
+            item("Accessibility on", acc.isEnabled, actions = SysActions.accessibility(context))
+            item("Touch exploration", acc.isTouchExplorationEnabled, actions = SysActions.accessibility(context))
         }
     }
 }
@@ -151,7 +151,7 @@ fun displayInfo(context: Context): List<InfoNode> {
     val wm = context.getSystemService(WindowManager::class.java)
     val res = context.resources.displayMetrics
     return info {
-        group("Window") {
+        group("Window", actions = SysActions.display(context)) {
             if (Build.VERSION.SDK_INT >= 30) {
                 val b = wm.currentWindowMetrics.bounds
                 item("Current window", "${b.width()} × ${b.height()} px")
@@ -164,12 +164,12 @@ fun displayInfo(context: Context): List<InfoNode> {
             item("Physical dpi (x, y)", "${f1(res.xdpi)}, ${f1(res.ydpi)}")
         }
         dm.displays.forEach { d ->
-            group("Display ${d.displayId}: ${d.name}") {
+            group("Display ${d.displayId}: ${d.name}", actions = if (d.displayId == Display.DEFAULT_DISPLAY) SysActions.display(context) else SysActions.cast(context)) {
                 val m = android.util.DisplayMetrics().also { d.getRealMetrics(it) }
                 item("Real size", "${m.widthPixels} × ${m.heightPixels} px")
                 val inches = sqrt((m.widthPixels / m.xdpi).let { it * it } + (m.heightPixels / m.ydpi).let { it * it })
                 item("Diagonal (approx)", "${f1(inches)} in")
-                item("Refresh rate", "${f1(d.refreshRate)} Hz")
+                item("Refresh rate", "${f1(d.refreshRate)} Hz", actions = SysActions.display(context))
                 item("Rotation", "${d.rotation * 90}°")
                 item("State", when (d.state) { Display.STATE_ON -> "on"; Display.STATE_OFF -> "off"; Display.STATE_DOZE -> "doze"; else -> d.state.toString() })
                 item("HDR types", d.hdrCapabilities?.supportedHdrTypes?.map { t -> when (t) { 1 -> "Dolby Vision"; 2 -> "HDR10"; 3 -> "HLG"; 4 -> "HDR10+"; else -> t.toString() } })
@@ -185,7 +185,7 @@ fun displayInfo(context: Context): List<InfoNode> {
 
 fun featureInfo(context: Context): List<InfoNode> {
     val all = context.packageManager.systemAvailableFeatures.filter { it.name != null }.sortedBy { it.name }
-    fun row(f: android.content.pm.FeatureInfo) = InfoNode(f.name, if (f.version != 0) "v${f.version}" else "✓")
+    fun row(f: android.content.pm.FeatureInfo) = InfoNode(f.name, if (f.version != 0) "v${f.version}" else "✓", actions = SysActions.forFeature(context, f.name))
     return info {
         group("Hardware") { all.filter { it.name.startsWith("android.hardware.") }.forEach { add(row(it)) } }
         group("Software") { all.filter { it.name.startsWith("android.software.") }.forEach { add(row(it)) } }
@@ -202,7 +202,7 @@ fun settingsInfo(context: Context): List<InfoNode> {
                 val key = runCatching { f.get(null) as String }.getOrNull() ?: return@mapNotNull null
                 if (key.startsWith("content:") || key.contains('/')) return@mapNotNull null
                 val v = runCatching { read(key) }.getOrNull() ?: return@mapNotNull null
-                InfoNode(key, v, "Settings.${cls.simpleName}.${f.name}")
+                InfoNode(key, v, "Settings.${cls.simpleName}.${f.name}", actions = SysActions.forSettingKey(context, key))
             }.distinctBy { it.label }.sortedBy { it.label }
     return listOf(
         InfoNode("Global", children = table(Settings.Global::class.java) { Settings.Global.getString(cr, it) }),

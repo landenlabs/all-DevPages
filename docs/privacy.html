@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DevPages - Privacy Policy - LanDen Labs</title>
+<!--
+  Single source for the privacy policy:
+   - published on the web (GitHub Pages from /docs) for the Google Play listing
+   - bundled into the app (app/build.gradle.kts adds ../docs as an assets folder)
+  The app adds class="dark" or class="light" to <html> to follow its own theme setting.
+-->
+<style>
+  :root { --fg: #222; --bg: #fff; --muted: #666; --line: #ddd; --cell: #ccc; --head: #f3f3f3; --link: #0645ad; }
+  @media (prefers-color-scheme: dark) {
+    :root:not(.light) { --fg: #ddd; --bg: #1e1e1e; --muted: #aaa; --line: #444; --cell: #444; --head: #2d2d2d; --link: #8ab4f8; }
+  }
+  :root.dark { --fg: #ddd; --bg: #1e1e1e; --muted: #aaa; --line: #444; --cell: #444; --head: #2d2d2d; --link: #8ab4f8; }
+  body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+         max-width: 820px; margin: 2em auto; padding: 0 1em; line-height: 1.55; color: var(--fg); background: var(--bg); }
+  h1 { margin-bottom: 0.2em; }
+  h2 { margin-top: 1.6em; border-bottom: 1px solid var(--line); padding-bottom: 0.2em; }
+  .meta { color: var(--muted); margin-top: 0; }
+  table { border-collapse: collapse; width: 100%; margin: 0.8em 0; }
+  th, td { border: 1px solid var(--cell); padding: 0.4em 0.6em; text-align: left; vertical-align: top; }
+  th { background: var(--head); }
+  code { background: var(--head); padding: 0 0.25em; border-radius: 3px; }
+  a { color: var(--link); }
+  footer { margin-top: 3em; color: var(--muted); font-size: 0.9em; border-top: 1px solid var(--line); padding-top: 1em; }
+</style>
+</head>
+<body>
+
+<h1>DevPages Privacy Policy</h1>
+<p class="meta">LanDen Labs &middot; Last updated: 27-Nov-2026</p>
+
+<h2>Summary</h2>
+<p>DevPages is an Android app that shows technical information about your device and
+runs small hardware demos (touch, sensors, GPS, timers, vibration). It does
+<strong>not</strong> sell or share personal information, has no user accounts and shows no ads.</p>
+<p>To find crashes and learn which pages are used, DevPages sends <strong>usage statistics and
+crash reports</strong> to Google Firebase. You can turn this off at any time in
+<em>About &rarr; Share usage and crash reports</em>. The technical data the app shows
+(device details, files, app lists, location, sensor readings) is never sent.</p>
+
+<h2>Information we collect</h2>
+<p>Only when <em>Share usage and crash reports</em> is on (the default):</p>
+<table>
+  <tr><th>Service</th><th>What is sent</th><th>Why</th></tr>
+  <tr><td>Google Analytics for Firebase</td>
+      <td>Which DevPages screens are opened (for example "home" or "battery"), app version,
+      device model, Android version, language, approximate country or region (from your IP
+      address, which Google does not store), and a random app-instance ID that resets if you
+      reinstall the app or clear its data.</td>
+      <td>See which features are used, to decide what to improve.</td></tr>
+  <tr><td>Firebase Crashlytics</td>
+      <td>When the app crashes or hits an internal error: the error and stack trace, the screen
+      that was open, app version, device model, Android version, free memory and disk, and a
+      random Crashlytics installation ID.</td>
+      <td>Find and fix crashes.</td></tr>
+</table>
+<p>DevPages does <strong>not</strong> collect the advertising ID, and ad personalization is
+turned off. It does not send your name, email, contacts, files, location, the list of
+installed apps, or any value shown on its pages.</p>
+<p>Turning the setting off stops all collection immediately and deletes crash reports that
+have not been sent yet. Google keeps Analytics data for up to 14 months and Crashlytics crash
+data for 90 days. Google processes this data under the
+<a href="https://firebase.google.com/support/privacy">Firebase privacy and security terms</a> and the
+<a href="https://policies.google.com/privacy">Google Privacy Policy</a>.</p>
+
+<h2>Permissions and why they are used</h2>
+<p>Each permission is used only on the page that needs it, and only while that page is open.
+Optional permissions are requested when you open the page, never at launch, and the rest of
+the app works without them.</p>
+<table>
+  <tr><th>Permission</th><th>Used for</th></tr>
+  <tr><td>Location (precise and approximate)</td>
+      <td>Optional. Lab &rarr; GPS tracker shows your position and the satellites in view while
+      the page is open. Location is not saved or sent anywhere.</td></tr>
+  <tr><td>All files access (<code>MANAGE_EXTERNAL_STORAGE</code>)<br>Storage (Android 10 and earlier)</td>
+      <td>Optional. Apps &amp; Storage &rarr; Files is a file browser. With this access it can list,
+      preview, copy, move, rename and delete files in shared storage, SD cards and USB drives,
+      but only when you tell it to. Files are never uploaded. Without it, the browser shows
+      only the folders Android makes available to every app.</td></tr>
+  <tr><td>Query all packages (<code>QUERY_ALL_PACKAGES</code>)</td>
+      <td>Apps &amp; Storage &rarr; Packages lists the apps installed on your device with their
+      version, size, install date, SDK levels and requested permissions. The list is shown
+      only on your device.</td></tr>
+  <tr><td>Internet</td>
+      <td>Used only by Firebase to upload the usage statistics and crash reports described above.
+      DevPages itself does not download or upload anything else.</td></tr>
+  <tr><td>Network state and Wi-Fi state</td>
+      <td>Network pages and the Home screen show the connection type, signal strength and link
+      speed. This reads status only.</td></tr>
+  <tr><td>Vibrate</td><td>Lab &rarr; Vibration demos and the countdown timer alert.</td></tr>
+</table>
+<p>Camera hardware is used only to read lens information and to switch the flashlight on and
+off. DevPages never takes photos or video and does not request the camera permission.</p>
+
+<h2>Information shown on screen</h2>
+<p>Some pages show identifiers and details that are already on your device. For example, the
+System page shows the Android ID, and the Packages page lists your installed apps. They are
+displayed only. Nothing is copied or shared unless you choose to use Copy or Share.</p>
+
+<h2>Copy and Share</h2>
+<p>When you tap Copy, the text is put on your device clipboard. When you tap Share or
+Open with, Android's share sheet sends the text or file to the app you choose. That app then
+handles it under its own privacy policy.</p>
+
+<h2>Data stored on your device</h2>
+<ul>
+  <li><strong>Preferences</strong>: theme mode and palette, pages pinned to Home, file-browser
+      bookmarks and the "show hidden files" setting, and the value shown on list pages
+      (for example Version or Apk size on Packages), and the usage and crash reports setting.
+      They are saved in the app's private storage so the app can restore them next time.</li>
+  <li><strong>Firebase</strong>: the Analytics and Crashlytics libraries keep their random IDs
+      and any not-yet-sent reports in the app's private storage.</li>
+  <li><strong>No other data</strong>: DevPages keeps no history, logs or cache of what it shows.</li>
+</ul>
+<p>If Android backup is turned on, these preferences may be included in your device backup,
+which Google handles under your backup settings. Uninstalling the app or clearing its storage
+deletes them.</p>
+
+<h2>Links</h2>
+<p>The About screen has links to this policy, to <a href="https://landenlabs.com">landenlabs.com</a>
+and to the source code on GitHub. Those links open in your web browser, and the sites handle
+your visit under their own privacy policies.</p>
+
+<h2>Children's privacy</h2>
+<p>DevPages is not directed at children under 13 and does not knowingly collect personal
+information from them. The usage and crash reports described above contain no names,
+contact details or other information that identifies a person.</p>
+
+<h2>Changes to this policy</h2>
+<p>If this policy changes, the updated version will be posted on this page with a new
+"Last updated" date.</p>
+
+<h2>Contact</h2>
+<p>Questions about this policy: visit <a href="https://landenlabs.com">landenlabs.com</a> or
+open an issue on <a href="https://github.com/landenlabs/all-DevPages/issues">GitHub</a>.</p>
+
+<footer>
+  &copy; 2026 LanDen Labs - Dennis Lang &middot;
+  <a href="https://github.com/landenlabs/all-DevPages">DevPages on GitHub</a>
+</footer>
+
+</body>
+</html>

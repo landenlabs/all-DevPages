@@ -18,7 +18,7 @@ fun connectivityInfo(context: Context): List<InfoNode> {
     val wm = context.applicationContext.getSystemService(WifiManager::class.java)
     val active = cm.activeNetwork
     return info {
-        group("Active network") {
+        group("Active network", actions = SysActions.network(context)) {
             val caps = cm.getNetworkCapabilities(active)
             val s = netSnapshot(caps)
             item("Connected", s.connected)
@@ -28,12 +28,16 @@ fun connectivityInfo(context: Context): List<InfoNode> {
             item("Downstream estimate", "${s.downKbps / 1000} Mbps")
             item("Upstream estimate", "${s.upKbps / 1000} Mbps")
             s.rssi?.let { item("Signal", "$it dBm") }
-            item("Data saver", when (cm.restrictBackgroundStatus) { 1 -> "disabled"; 2 -> "whitelisted"; 3 -> "enabled"; else -> "?" })
+            item("Data saver", when (cm.restrictBackgroundStatus) { 1 -> "disabled"; 2 -> "whitelisted"; 3 -> "enabled"; else -> "?" }, actions = SysActions.dataUsage(context))
         }
         cm.allNetworks.forEach { n ->
             val caps = cm.getNetworkCapabilities(n)
             val lp = cm.getLinkProperties(n)
-            group("Network $n" + if (n == active) " (active)" else "", caps?.let { transportName(it) }) {
+            val netActs = when (caps?.let { transportName(it) }) {
+                "Wi-Fi" -> SysActions.wifi(context); "Cellular" -> SysActions.mobileData(context); "VPN" -> SysActions.vpn(context)
+                "Bluetooth" -> SysActions.bluetooth(context); else -> SysActions.network(context)
+            }
+            group("Network $n" + if (n == active) " (active)" else "", caps?.let { transportName(it) }, actions = netActs) {
                 caps?.let { c ->
                     item("Transports", transportNames.filterKeys { c.hasTransport(it) }.values.toList())
                     item("Capabilities", capNames.filterKeys { runCatching { c.hasCapability(it) }.getOrDefault(false) }.values.sorted())
@@ -44,14 +48,14 @@ fun connectivityInfo(context: Context): List<InfoNode> {
                     item("DNS servers", l.dnsServers.map { it.hostAddress })
                     item("Domains", l.domains)
                     if (Build.VERSION.SDK_INT >= 29) item("MTU", l.mtu)
-                    if (Build.VERSION.SDK_INT >= 28) item("Private DNS", if (l.isPrivateDnsActive) (l.privateDnsServerName ?: "automatic") else "off")
+                    if (Build.VERSION.SDK_INT >= 28) item("Private DNS", if (l.isPrivateDnsActive) (l.privateDnsServerName ?: "automatic") else "off", actions = SysActions.network(context))
                     item("HTTP proxy", l.httpProxy?.toString())
                     group("Routes") { l.routes.forEach { r -> item(r.destination.toString(), r.gateway?.hostAddress ?: "direct") } }
                 }
             }
         }
-        group("Wi-Fi") {
-            item("Enabled", wm.isWifiEnabled)
+        group("Wi-Fi", actions = SysActions.wifi(context)) {
+            item("Enabled", wm.isWifiEnabled, actions = SysActions.wifi(context))
             item("5 GHz supported", wm.is5GHzBandSupported)
             if (Build.VERSION.SDK_INT >= 30) item("6 GHz supported", wm.is6GHzBandSupported)
             if (Build.VERSION.SDK_INT >= 29) item("WPA3 SAE supported", wm.isWpa3SaeSupported)
@@ -66,10 +70,16 @@ fun connectivityInfo(context: Context): List<InfoNode> {
     }
 }
 
-fun interfacesInfo(): List<InfoNode> = (NetworkInterface.getNetworkInterfaces()?.toList() ?: emptyList())
+fun interfacesInfo(context: Context): List<InfoNode> = (NetworkInterface.getNetworkInterfaces()?.toList() ?: emptyList())
     .sortedWith(compareBy({ !it.isUp }, { it.name }))
     .map { ni ->
-        InfoNode(ni.name, if (ni.isUp) "up" else "down", children = info {
+        val acts = when {
+            ni.name.startsWith("wlan") -> SysActions.wifi(context)
+            ni.name.startsWith("rmnet") || ni.name.startsWith("ccmni") -> SysActions.mobileData(context)
+            ni.name.startsWith("tun") || ni.name.startsWith("ipsec") -> SysActions.vpn(context)
+            else -> emptyList()
+        }
+        InfoNode(ni.name, if (ni.isUp) "up" else "down", actions = acts, children = info {
             item("Display name", ni.displayName)
             item("Index", ni.index)
             item("MTU", runCatching { ni.mtu }.getOrNull())
