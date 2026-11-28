@@ -9,3 +9,6 @@ release.properties
 
 # Firebase config (contains the Android API key); keep it local
 app/google-services.json
+
+# Local signed bundle output
+app/free/
