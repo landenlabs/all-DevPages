@@ -24,6 +24,10 @@
     <!-- Packages page lists every installed app. -->
     <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES"
         tools:ignore="QueryAllPackagesPermission" />
+    <!-- Optional "Usage access" (user grants it in Settings): lets Packages show other apps'
+         last-used time and cache / data sizes. Without it those lists show only this app. -->
+    <uses-permission android:name="android.permission.PACKAGE_USAGE_STATS"
+        tools:ignore="ProtectedPermissions" />
 
     <uses-feature android:name="android.hardware.location.gps" android:required="false" />
     <uses-feature android:name="android.hardware.camera.flash" android:required="false" />

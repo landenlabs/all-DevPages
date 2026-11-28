@@ -32,6 +32,23 @@ android {
         buildConfigField("boolean", "FIREBASE_CONFIGURED", hasFirebaseConfig.toString())
     }
 
+    // "free" is the store build. "pro" adds batch uninstall on the Packages page: its permission
+    // (REQUEST_DELETE_PACKAGES) and accessibility helper live only in src/pro/AndroidManifest.xml.
+    // Same applicationId for now (google-services.json registers only that id), so the two
+    // replace each other on a device. For side-by-side installs add applicationIdSuffix = ".pro"
+    // and register com.landenlabs.all_devpages.pro in Firebase.
+    flavorDimensions += "tier"
+    productFlavors {
+        create("free") {
+            dimension = "tier"
+            isDefault = true
+        }
+        create("pro") {
+            dimension = "tier"
+            versionNameSuffix = "-pro"
+        }
+    }
+
     signingConfigs {
         // Optional: ${rootDir}/release.properties with keyStore, keyStorePassword, keyAlias, keyAliasPassword
         val propsFile = rootProject.file("release.properties")
@@ -69,7 +86,31 @@ android {
     }
 }
 
-// AGP names APKs "<archivesName>-<buildType>.apk" (e.g. devpage-v6.11.25-debug.apk).
+// Guard: the free build must never ship the pro-only uninstall capabilities. Runs after every
+// free manifest merge (debug and release) and fails the build if any of these appear.
+val proOnlyManifestEntries = listOf(
+    "android.permission.REQUEST_DELETE_PACKAGES",
+    "android.permission.DELETE_PACKAGES",
+    "android.permission.BIND_ACCESSIBILITY_SERVICE",
+    "android.accessibilityservice.AccessibilityService",
+)
+tasks.configureEach {
+    if (name.startsWith("processFree") && name.endsWith("MainManifest")) {
+        val merged = outputs.files
+        val forbidden = proOnlyManifestEntries
+        doLast {
+            val manifests = merged.asFileTree.matching { include("**/AndroidManifest.xml") }.files
+            check(manifests.isNotEmpty()) { "verifyFreeManifest: no merged manifest found in ${merged.files}" }
+            manifests.forEach { f ->
+                val found = forbidden.filter { f.readText().contains(it) }
+                if (found.isNotEmpty()) throw GradleException("Free flavor manifest contains pro-only entries $found: $f")
+            }
+            logger.lifecycle("verifyFreeManifest: OK, no pro-only entries in ${manifests.joinToString { it.parentFile.name }}")
+        }
+    }
+}
+
+// AGP names APKs "<archivesName>-<flavor>-<buildType>.apk" (e.g. devpage-v6.11.26-pro-debug.apk).
 base {
     archivesName.set("devpage-v${android.defaultConfig.versionName}")
 }

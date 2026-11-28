@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- packageNames is widened at runtime to whatever apps handle ACTION_DELETE / App info on this
+     device (see UninstallAccessibilityService.onServiceConnected). -->
+<accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
+    android:accessibilityEventTypes="typeWindowStateChanged|typeWindowContentChanged"
+    android:accessibilityFeedbackType="feedbackGeneric"
+    android:accessibilityFlags="flagReportViewIds"
+    android:canRetrieveWindowContent="true"
+    android:description="@string/uninstall_service_description"
+    android:notificationTimeout="150"
+    android:packageNames="com.android.settings,com.google.android.packageinstaller,com.android.packageinstaller" />

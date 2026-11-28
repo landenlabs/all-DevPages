@@ -115,9 +115,12 @@ object Pages {
             } }, live = true, header = { TrafficHeader() })),
 
         // ---- Apps & storage
-        PageSpec("packages", Section.APPS, "Packages", "Installed apps, versions, permissions", Icons.Rounded.Apps,
-            InfoContent(staticSource { packagesInfo(it) }, valueChoices = PACKAGE_VALUE_CHOICES,
-                note = "Long-press an app (or use ⋮) for App info: force stop, uninstall, permissions, storage.")),
+        PageSpec("packages", Section.APPS, "Packages", "Installed, running, default apps, cache, libraries", Icons.Rounded.Apps,
+            InfoContent(staticSource { packagesInfo(it) }, valueChoices = PACKAGE_VALUE_CHOICES, startCollapsed = true,
+                selection = com.landenlabs.all_devpages.flavor.Flavor.packageSelection,
+                note = "Long-press an app (or use ⋮) for App info: force stop, uninstall, permissions, storage. " +
+                    "Running, last-used and cache sizes need Usage access for apps other than this one." +
+                    (if (com.landenlabs.all_devpages.flavor.Flavor.PRO) " Pro: tap the uninstall icon at the top to pick apps and uninstall them as a batch." else ""))),
         PageSpec("process", Section.APPS, "This process", "PID, memory, limits, exit reasons", Icons.Rounded.Memory,
             InfoContent(staticSource { processInfo(it) },
                 note = "Android 7+ hides other apps' processes, so only this app's process is shown.")),

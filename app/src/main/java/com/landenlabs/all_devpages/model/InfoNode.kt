@@ -18,6 +18,10 @@ data class InfoNode(
     val alt: Map<String, String> = emptyMap(),
     /** Things the user can do with this row; the first one runs on long-press. */
     val actions: List<NodeAction> = emptyList(),
+    /** Package whose launcher icon is drawn before the label (loaded lazily by the UI). */
+    val iconPkg: String? = null,
+    /** Identity for multi-select (e.g. package name); null = row can't be selected. */
+    val selectKey: String? = null,
 ) {
     val hasChildren: Boolean get() = children.isNotEmpty()
 }

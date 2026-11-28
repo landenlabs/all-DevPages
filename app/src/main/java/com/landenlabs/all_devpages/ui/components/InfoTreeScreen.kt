@@ -1,6 +1,6 @@
 package com.landenlabs.all_devpages.ui.components
 
-import com.landenlabs.all_devpages.ui.theme.cardColor
+import com.landenlabs.all_devpages.ui.theme.nestedCardColor
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -38,7 +39,16 @@ import androidx.compose.material.icons.rounded.UnfoldLess
 import androidx.compose.material.icons.rounded.UnfoldMore
 import androidx.compose.material.icons.rounded.PushPin
 import androidx.compose.material.icons.outlined.PushPin
+import androidx.compose.material.icons.rounded.Checklist
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.DeleteSweep
 import androidx.compose.material3.AssistChip
+import androidx.compose.material3.Button
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TriStateCheckbox
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.ui.state.ToggleableState
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -181,6 +191,10 @@ fun InfoTreeScreen(host: PageHost, content: InfoContent) {
     var paused by remember { mutableStateOf(false) }
     val overrides = remember { mutableStateMapOf<String, Boolean>() }
     val opened = remember { mutableStateMapOf<String, Boolean>() }
+    // Multi-select (pages with InfoContent.selection): keys in pick order, and the running batch.
+    var selecting by remember { mutableStateOf(false) }
+    val selected = remember { mutableStateListOf<String>() }
+    var batch by remember { mutableStateOf<List<String>?>(null) }
 
     LaunchedEffect(refresh, paused) {
         if (paused) return@LaunchedEffect
@@ -213,6 +227,12 @@ fun InfoTreeScreen(host: PageHost, content: InfoContent) {
         actions = {
             if (content.live) LivePill(!paused)
             IconButton(onClick = { if (search.active) search.close() else search.active = true }) { Icon(Icons.Rounded.Search, "Search") }
+            // Batch action (pro): in the bar, not only the overflow menu, so it can be found.
+            content.selection?.let { sel ->
+                IconButton(onClick = { selecting = !selecting; if (!selecting) selected.clear() }) {
+                    Icon(if (selecting) Icons.Rounded.Close else Icons.Rounded.DeleteSweep, if (selecting) "Cancel selection" else sel.selectLabel)
+                }
+            }
             if (content.live) PauseButton(paused) { paused = !paused }
             else IconButton(onClick = { refresh++ }) { Icon(Icons.Rounded.Refresh, "Refresh") }
         },
@@ -223,6 +243,11 @@ fun InfoTreeScreen(host: PageHost, content: InfoContent) {
                 sections?.let { context.copyText(title, it.toShareText(title)); scope.launch { snackbar.showSnackbar("Page copied") } }
             },
             MenuAction("Share page", Icons.Rounded.Share) { sections?.let { context.shareText("DevPages · $title", it.toShareText(title)) } },
+            *listOfNotNull(content.selection?.let { sel ->
+                MenuAction(if (selecting) "Cancel selection" else sel.selectLabel, Icons.Rounded.Checklist) {
+                    selecting = !selecting; if (!selecting) selected.clear()
+                }
+            }).toTypedArray(),
             MenuAction(if (host.pinned) "Unpin from Home" else "Pin to Home", if (host.pinned) Icons.Rounded.PushPin else Icons.Outlined.PushPin) { host.onTogglePin() },
         ),
         belowBar = {
@@ -236,7 +261,7 @@ fun InfoTreeScreen(host: PageHost, content: InfoContent) {
             error != null && sections == null -> MessageState("Could not load", error!!)
             sections == null -> LoadingState()
             sections.isEmpty() -> MessageState("Nothing here", "This device reports no data for this page.")
-            else -> LazyColumn(
+            else -> Box(Modifier.fillMaxSize()) { LazyColumn(
                 state = listState,
                 contentPadding = PaddingValues(top = 4.dp, bottom = 96.dp),
                 modifier = Modifier.fillMaxSize(),
@@ -269,9 +294,51 @@ fun InfoTreeScreen(host: PageHost, content: InfoContent) {
                         onLongClick = { row.node.actions.firstOrNull()?.let(::run) ?: copyRow() },
                         onAction = ::run,
                         onCopy = ::copyRow,
+                        select = if (!selecting) null else selectionFor(row, selected),
                     )
                 }
             }
+                val sel = content.selection
+                if (sel != null && batch != null) Box(Modifier.align(Alignment.BottomCenter)) {
+                    sel.runner(batch!!) { changed ->
+                        batch = null; selecting = false; selected.clear()
+                        if (changed) refresh++
+                    }
+                } else if (sel != null && selecting) SelectionBar(
+                    count = selected.size, verb = sel.verb, modifier = Modifier.align(Alignment.BottomCenter),
+                    onClear = { selected.clear() }, onCancel = { selecting = false; selected.clear() },
+                    onRun = { batch = selected.toList() },
+                )
+            }
+        }
+    }
+}
+
+/** Checkbox state for a row in selection mode: an app row, or a section header (select all). */
+internal class RowSelect(val state: ToggleableState, val onToggle: () -> Unit)
+
+private fun selectionFor(row: FlatRow, selected: MutableList<String>): RowSelect? {
+    row.node.selectKey?.let { k ->
+        return RowSelect(ToggleableState(k in selected)) { if (k in selected) selected.remove(k) else selected.add(k) }
+    }
+    if (!row.header) return null
+    val keys = row.node.children.mapNotNull { it.selectKey }.distinct()
+    if (keys.isEmpty()) return null
+    val n = keys.count { it in selected }
+    val state = when (n) { 0 -> ToggleableState.Off; keys.size -> ToggleableState.On; else -> ToggleableState.Indeterminate }
+    return RowSelect(state) { if (n == keys.size) selected.removeAll(keys) else keys.filter { it !in selected }.forEach(selected::add) }
+}
+
+@Composable
+private fun SelectionBar(count: Int, verb: String, modifier: Modifier, onClear: () -> Unit, onCancel: () -> Unit, onRun: () -> Unit) {
+    Surface(
+        color = MaterialTheme.colorScheme.surfaceContainerHighest, shape = RoundedCornerShape(20.dp), shadowElevation = 6.dp,
+        modifier = modifier.padding(12.dp).fillMaxWidth(),
+    ) {
+        Row(Modifier.padding(start = 16.dp, end = 8.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text("$count selected", style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+            if (count > 0) TextButton(onClick = onClear) { Text("Clear") } else TextButton(onClick = onCancel) { Text("Cancel") }
+            Button(onClick = onRun, enabled = count > 0) { Text("$verb ($count)") }
         }
     }
 }
@@ -306,6 +373,7 @@ private fun InfoRowItem(
     onLongClick: () -> Unit,
     onAction: (NodeAction) -> Unit,
     onCopy: () -> Unit,
+    select: RowSelect? = null,
 ) {
     val r = 20.dp
     val shape = RoundedCornerShape(
@@ -315,7 +383,8 @@ private fun InfoRowItem(
     // A leaf row only reacts to tap when there is more to show (cut-off text or extra detail).
     var truncated by remember(row.key) { mutableStateOf(false) }
     val canOpen = !row.expandable && !row.header && (truncated || opened || row.node.detail != null)
-    val bg = if (isCurrent) MaterialTheme.colorScheme.secondaryContainer else cardColor()
+    // Rows revealed by expanding a group (depth >= 1) get a tinted background per level.
+    val bg = if (isCurrent) MaterialTheme.colorScheme.secondaryContainer else nestedCardColor(if (row.header) 0 else row.depth)
     Column(
         Modifier
             .padding(horizontal = 12.dp)
@@ -330,21 +399,22 @@ private fun InfoRowItem(
             ),
     ) {
         if (!row.first) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = .4f), modifier = Modifier.padding(start = 14.dp))
-        if (row.header) HeaderContent(row, matcher, isCurrent, onAction, onCopy)
-        else LeafOrGroupContent(row, matcher, isCurrent, opened, onTruncated = { truncated = it }, onAction = onAction, onCopy = onCopy)
+        if (row.header) HeaderContent(row, matcher, isCurrent, onAction, onCopy, select)
+        else LeafOrGroupContent(row, matcher, isCurrent, opened, onTruncated = { truncated = it }, onAction = onAction, onCopy = onCopy, select = select)
     }
 }
 
 @Composable
-private fun HeaderContent(row: FlatRow, matcher: TextMatcher?, isCurrent: Boolean, onAction: (NodeAction) -> Unit, onCopy: () -> Unit) {
+private fun HeaderContent(row: FlatRow, matcher: TextMatcher?, isCurrent: Boolean, onAction: (NodeAction) -> Unit, onCopy: () -> Unit, select: RowSelect?) {
     val angle by animateFloatAsState(if (row.expanded) 0f else -90f, label = "chevron")
-    Row(Modifier.padding(start = 16.dp, end = 12.dp, top = 14.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.padding(start = 16.dp, end = 12.dp, top = 10.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         HighlightedText(row.node.label, matcher, Modifier.weight(1f), isCurrent, MaterialTheme.typography.titleMedium, maxLines = 1)
         val badge = when {
             matcher != null -> "${row.subtreeMatches} ${if (row.subtreeMatches == 1) "match" else "matches"}"
             else -> row.node.badge ?: row.node.children.size.toString()
         }
         Badge(badge, strong = matcher != null && row.subtreeMatches > 0)
+        select?.let { TriStateCheckbox(it.state, onClick = it.onToggle) }
         if (row.node.actions.isNotEmpty()) RowActionsMenu(row.node, onAction, onCopy)
         Icon(Icons.Rounded.KeyboardArrowDown, if (row.expanded) "Collapse" else "Expand", Modifier.padding(start = 6.dp).rotate(angle), tint = MaterialTheme.colorScheme.onSurfaceVariant)
     }
@@ -353,7 +423,7 @@ private fun HeaderContent(row: FlatRow, matcher: TextMatcher?, isCurrent: Boolea
 @Composable
 private fun LeafOrGroupContent(
     row: FlatRow, matcher: TextMatcher?, isCurrent: Boolean, opened: Boolean,
-    onTruncated: (Boolean) -> Unit, onAction: (NodeAction) -> Unit, onCopy: () -> Unit,
+    onTruncated: (Boolean) -> Unit, onAction: (NodeAction) -> Unit, onCopy: () -> Unit, select: RowSelect? = null,
 ) {
     val n = row.node
     val indent = 16.dp + 18.dp * row.depth
@@ -362,12 +432,14 @@ private fun LeafOrGroupContent(
     var valueCut by remember(row.key) { mutableStateOf(false) }
     val full = opened && !row.expandable
     Row(Modifier.padding(start = indent, end = if (n.actions.isEmpty()) 14.dp else 0.dp), verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.weight(1f).padding(vertical = 10.dp)) {
+        Column(Modifier.weight(1f).padding(vertical = 6.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (row.expandable) Icon(
                     Icons.AutoMirrored.Rounded.KeyboardArrowRight, null,
                     Modifier.size(20.dp).rotate(angle), tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+                select?.let { Checkbox(it.state == ToggleableState.On, onCheckedChange = { _ -> it.onToggle() }, modifier = Modifier.size(36.dp)) }
+                n.iconPkg?.let { AppIcon(it, Modifier.padding(start = 2.dp)); Spacer(Modifier.width(10.dp)) }
                 val v = n.value ?: if (row.expandable) (n.badge ?: n.children.size.toString()) else ""
                 if (full) {
                     // Opened: label and value wrap in full, one above the other.

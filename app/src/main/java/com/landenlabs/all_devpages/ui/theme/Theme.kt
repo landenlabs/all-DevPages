@@ -182,3 +182,17 @@ fun DevPagesTheme(
 /** Card background: white on light surfaces, a raised container on dark ones. */
 @Composable
 fun cardColor(): Color = if (LocalDevColors.current.dark) MaterialTheme.colorScheme.surfaceContainer else MaterialTheme.colorScheme.surfaceContainerLowest
+
+/**
+ * Background for rows revealed by expanding a group, one surface step away from [cardColor]
+ * per nesting level (lighter on dark themes, darker on light ones). Level 0 is the card itself.
+ */
+@Composable
+fun nestedCardColor(level: Int): Color {
+    val s = MaterialTheme.colorScheme
+    return when {
+        level <= 0 -> cardColor()
+        LocalDevColors.current.dark -> if (level == 1) s.surfaceContainerHigh else s.surfaceContainerHighest
+        else -> if (level == 1) s.surfaceContainerLow else s.surfaceContainer
+    }
+}

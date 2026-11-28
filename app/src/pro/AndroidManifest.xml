@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Pro flavor only: batch uninstall from the Packages page. Nothing here may move to main/. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- Lets DevPages open the system "Uninstall this app?" dialog (ACTION_DELETE, Android 9+). -->
+    <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES" />
+
+    <application>
+        <!-- Optional helper the user turns on in Settings > Accessibility. While a batch the user
+             started is running, it presses Uninstall / OK for the app being removed and shows a
+             floating progress panel with Stop. It does nothing at any other time. -->
+        <service
+            android:name=".pro.UninstallAccessibilityService"
+            android:label="@string/uninstall_service_label"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.accessibilityservice"
+                android:resource="@xml/uninstall_accessibility" />
+        </service>
+    </application>
+</manifest>

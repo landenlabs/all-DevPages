@@ -42,7 +42,20 @@ class InfoContent(
     val valueChoices: List<String> = emptyList(),
     /** Optional composable above the tree (meters, charts, toggles). */
     val header: (@Composable () -> Unit)? = null,
+    /** Multi-select on rows that have [InfoNode.selectKey], with a batch action (pro builds). */
+    val selection: RowSelection? = null,
 ) : PageContent
+
+/**
+ * A batch action over selected rows. [verb] labels the button ("Uninstall (3)"). While a batch
+ * runs, [runner] is shown over the page; it calls onFinished(changed) when done, and the page
+ * reloads when changed is true.
+ */
+class RowSelection(
+    val verb: String,
+    val selectLabel: String,
+    val runner: @Composable (keys: List<String>, onFinished: (changed: Boolean) -> Unit) -> Unit,
+)
 
 class CustomContent(val content: @Composable (PageHost) -> Unit) : PageContent
 
