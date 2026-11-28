@@ -17,15 +17,6 @@ if (hasFirebaseConfig) {
     logger.warn("all-DevPages: app/google-services.json missing - Firebase Analytics/Crashlytics disabled in this build")
 }
 
-// Single source for the version; also used in the APK file name (devpage-v1.0.0-debug.apk).
-val appVersionName = "1.0.0"
-val appVersionCode = 10000
-
-// AGP names APKs "<archivesName>-<buildType>.apk".
-base {
-    archivesName.set("devpage-v$appVersionName")
-}
-
 android {
     namespace = "com.landenlabs.all_devpages"
     // AndroidX 2026.11 libraries require compiling against API 37; runtime target stays 36.
@@ -35,8 +26,9 @@ android {
         applicationId = "com.landenlabs.all_devpages"
         minSdk = 26
         targetSdk = 36
-        versionCode = appVersionCode
-        versionName = appVersionName
+        // Version is set by common/set-version.bash (versionCode = M*10000 + mm*100 + pp).
+        versionCode = 61125
+        versionName = "6.11.25"
         buildConfigField("boolean", "FIREBASE_CONFIGURED", hasFirebaseConfig.toString())
     }
 
@@ -75,6 +67,11 @@ android {
         compose = true
         buildConfig = true
     }
+}
+
+// AGP names APKs "<archivesName>-<buildType>.apk" (e.g. devpage-v6.11.25-debug.apk).
+base {
+    archivesName.set("devpage-v${android.defaultConfig.versionName}")
 }
 
 dependencies {

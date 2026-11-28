@@ -1,5 +1,21 @@
 # all-DevPages
 
+<table border="0">
+  <tr>
+    <td>
+      <!-- VERSION -->v6.11.25<br>
+      <!-- DATE -->27-Nov-2026<br>
+      Android (Kotlin + Compose)<br>
+      <a href="https://github.com/landenlabs/all-DevPages">Repo</a>
+    </td>
+    <td>
+      <a href="https://landenlabs.com">
+        <img src="screens/landenlabs_400.webp" width="300" alt="LanDen Labs">
+      </a>
+    </td>
+  </tr>
+</table>
+
 LanDen Labs **DevPages**: explore Android OS technical data and run small hardware demos.
 A Kotlin + Jetpack Compose (Material 3) rewrite of the legacy `all-DevTool`.
 
@@ -13,6 +29,15 @@ A Kotlin + Jetpack Compose (Material 3) rewrite of the legacy `all-DevTool`.
 ./gradlew :app:assembleDebug        # APK in app/build/outputs/apk/debug
 ./gradlew :app:testDebugUnitTest    # contrast tests
 ```
+
+## Releasing
+
+```
+../../../common/set-version.bash -version 6.11.25 -message "release notes"
+```
+
+Updates `VERSION`, `versionName` / `versionCode` in `app/build.gradle.kts` (6.11.25 -> 61125),
+and the version/date markers at the top of this README, then commits, tags `vX.Y.Z`, and pushes.
 
 Release signing reads optional `release.properties` (keyStore, keyStorePassword, keyAlias,
 keyAliasPassword) from the project root. It is git-ignored; keep passwords out of the repo.
