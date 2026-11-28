@@ -23,6 +23,26 @@ A Kotlin + Jetpack Compose (Material 3) rewrite of the legacy `all-DevTool`.
 - Adaptive layout: bottom bar on phones, nav rail + list/detail panes on tablets
 - Appearance: System / Light / Dark × Dynamic / DevPages teal / High contrast (WCAG AAA)
 
+## Screenshots
+
+Phone (dark, DevPages teal): Home, Sensor scope, Theme colors, Monitor
+
+<p>
+  <img src="screens/phone/dark-teal/01_home.png" width="200" alt="Home dashboard">
+  <img src="screens/phone/dark-teal/13_sensor_scope.png" width="200" alt="Sensor scope">
+  <img src="screens/phone/dark-teal/10_theme_colors.png" width="200" alt="Theme colors and contrast report">
+  <img src="screens/phone/dark-teal/12_monitor.png" width="200" alt="Monitor">
+</p>
+
+Tablet (list/detail with nav rail): Sensors in light dynamic, Battery in dark dynamic
+
+<p>
+  <img src="screens/tablet/light-dynamic/04_sensors.png" width="410" alt="Sensors on tablet, light dynamic">
+  <img src="screens/tablet/dark-dynamic/05_battery.png" width="410" alt="Battery on tablet, dark dynamic">
+</p>
+
+More in [`screens/`](screens/README.md).
+
 ## Build
 
 ```
