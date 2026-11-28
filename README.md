@@ -17,6 +17,12 @@ A Kotlin + Jetpack Compose (Material 3) rewrite of the legacy `all-DevTool`.
 Release signing reads optional `release.properties` (keyStore, keyStorePassword, keyAlias,
 keyAliasPassword) from the project root. It is git-ignored; keep passwords out of the repo.
 
+> **TODO when the release keystore is created:** add its SHA-1 to the Firebase API key's
+> Android app restriction (Google Cloud Console › project `all-devpages` › APIs & Services ›
+> Credentials › "Android key (auto created by Firebase)"), alongside the debug SHA-1.
+> Get it with `./gradlew :app:signingReport`. After the app is created in Play Console, also add
+> the Play App Signing SHA-1 (Test and release › App integrity › App signing).
+
 ## Firebase (Analytics + Crashlytics)
 
 1. In the Firebase console (existing `all-devtool` project or a new one), add an Android app

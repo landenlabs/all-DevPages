@@ -6,3 +6,6 @@ release.properties
 *.iml
 .DS_Store
 .kotlin/
+
+# Firebase config (contains the Android API key); keep it local
+app/google-services.json
