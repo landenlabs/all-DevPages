@@ -16,6 +16,8 @@ data class InfoNode(
     val badge: String? = null,
     /** Alternate compact values keyed by choice name (see InfoContent.valueChoices). */
     val alt: Map<String, String> = emptyMap(),
+    /** Numeric sort keys keyed by choice name (see InfoContent.sortChoices). */
+    val sort: Map<String, Long> = emptyMap(),
     /** Things the user can do with this row; the first one runs on long-press. */
     val actions: List<NodeAction> = emptyList(),
     /** Package whose launcher icon is drawn before the label (loaded lazily by the UI). */
@@ -68,6 +70,23 @@ fun Any?.toDisplay(): String = when (this) {
 /** Swaps each node's value for its [choice] alternate, when it has one. */
 fun List<InfoNode>.withValueChoice(choice: String?): List<InfoNode> =
     if (choice == null) this else map { n -> n.copy(value = n.alt[choice] ?: n.value, children = n.children.withValueChoice(choice)) }
+
+/** Sort choice that orders rows by label instead of a [InfoNode.sort] key. */
+const val SORT_NAME = "Name"
+
+/**
+ * Re-orders every list whose rows have sort keys: by label for [SORT_NAME], else by
+ * [InfoNode.sort] value, largest / newest first. Rows without keys (notes such as
+ * "Usage access not granted") stay on top in their order. null = keep the provider's order.
+ */
+fun List<InfoNode>.withSortChoice(choice: String?): List<InfoNode> {
+    if (choice == null) return this
+    val kids = map { n -> if (n.hasChildren) n.copy(children = n.children.withSortChoice(choice)) else n }
+    if (kids.none { it.sort.isNotEmpty() }) return kids
+    val (keyed, plain) = kids.partition { it.sort.isNotEmpty() }
+    return plain + if (choice == SORT_NAME) keyed.sortedBy { it.label.lowercase() }
+    else keyed.sortedWith(compareByDescending<InfoNode> { it.sort[choice] ?: Long.MIN_VALUE }.thenBy { it.label.lowercase() })
+}
 
 /** Renders a tree as indented text for Copy / Share. */
 fun List<InfoNode>.toShareText(title: String): String = buildString {

@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">DevPages Pro</string>
-    <string name="uninstall_service_label">DevPages Pro batch uninstall</string>
-    <string name="uninstall_service_description">Only while you run a batch uninstall from DevPages Pro\'s Packages page: presses Uninstall and OK in Android\'s uninstall screens for each app you selected, and shows a floating progress panel with a Stop button. It reads only the Settings and package installer screens, and does nothing when no batch is running. DevPages collects no data.</string>
+    <string name="uninstall_service_label">DevPages Pro batch uninstall / stop</string>
+    <string name="uninstall_service_description">Only while you run a batch uninstall or force stop from DevPages Pro\'s Packages page: presses Uninstall, Force stop, OK and Back in Android\'s uninstall and App info screens for each app you selected, and shows a floating progress panel with a Stop / Abort button. It reads only the Settings and package installer screens, and does nothing when no batch is running. DevPages collects no data.</string>
 </resources>

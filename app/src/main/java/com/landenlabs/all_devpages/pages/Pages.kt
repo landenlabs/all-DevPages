@@ -45,6 +45,7 @@ import com.landenlabs.all_devpages.data.featureInfo
 import com.landenlabs.all_devpages.data.inputInfo
 import com.landenlabs.all_devpages.data.interfacesInfo
 import com.landenlabs.all_devpages.data.locationInfo
+import com.landenlabs.all_devpages.data.PACKAGE_SORT_CHOICES
 import com.landenlabs.all_devpages.data.PACKAGE_VALUE_CHOICES
 import com.landenlabs.all_devpages.data.packagesInfo
 import com.landenlabs.all_devpages.data.processInfo
@@ -116,11 +117,11 @@ object Pages {
 
         // ---- Apps & storage
         PageSpec("packages", Section.APPS, "Packages", "Installed, running, default apps, cache, libraries", Icons.Rounded.Apps,
-            InfoContent(staticSource { packagesInfo(it) }, valueChoices = PACKAGE_VALUE_CHOICES, startCollapsed = true,
-                selection = com.landenlabs.all_devpages.flavor.Flavor.packageSelection,
+            InfoContent(staticSource { packagesInfo(it) }, valueChoices = PACKAGE_VALUE_CHOICES, sortChoices = PACKAGE_SORT_CHOICES, startCollapsed = true,
+                selections = com.landenlabs.all_devpages.flavor.Flavor.packageSelections,
                 note = "Long-press an app (or use ⋮) for App info: force stop, uninstall, permissions, storage. " +
                     "Running, last-used and cache sizes need Usage access for apps other than this one." +
-                    (if (com.landenlabs.all_devpages.flavor.Flavor.PRO) " Pro: tap the uninstall icon at the top to pick apps and uninstall them as a batch." else ""))),
+                    (if (com.landenlabs.all_devpages.flavor.Flavor.PRO) " Pro: tap the uninstall or stop icon at the top to pick apps and uninstall or force stop them as a batch." else ""))),
         PageSpec("process", Section.APPS, "This process", "PID, memory, limits, exit reasons", Icons.Rounded.Memory,
             InfoContent(staticSource { processInfo(it) },
                 note = "Android 7+ hides other apps' processes, so only this app's process is shown.")),

@@ -2,7 +2,7 @@ package com.landenlabs.all_devpages.pro
 
 import android.content.Context
 import android.content.Intent
-import android.content.pm.PackageManager
+import android.content.pm.ApplicationInfo
 import android.net.Uri
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -55,20 +55,35 @@ private enum class Choice { NEXT, SKIP, CANCEL }
 
 private fun Context.isInstalled(pkg: String) = runCatching { packageManager.getPackageInfo(pkg, 0) }.isSuccess
 
-private fun uninstallIntent(pkg: String, viaAppInfo: Boolean): Intent = if (viaAppInfo)
+/** True once Android has the app in the stopped state (after Force stop, or never launched). */
+private fun Context.isStopped(pkg: String) =
+    runCatching { packageManager.getApplicationInfo(pkg, 0).flags and ApplicationInfo.FLAG_STOPPED != 0 }.getOrDefault(true)
+
+/** The batch's goal is reached for [pkg]: uninstalled, or force stopped (or gone). */
+private fun Context.isDone(op: BatchOp, pkg: String) = when (op) {
+    BatchOp.UNINSTALL -> !isInstalled(pkg)
+    BatchOp.FORCE_STOP -> !isInstalled(pkg) || isStopped(pkg)
+}
+
+private fun batchIntent(op: BatchOp, pkg: String, viaAppInfo: Boolean): Intent = if (op == BatchOp.FORCE_STOP || viaAppInfo)
     Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", pkg, null))
 else
     // System "Uninstall this app?" dialog; needs REQUEST_DELETE_PACKAGES (pro manifest only).
     Intent(Intent.ACTION_DELETE, Uri.fromParts("package", pkg, null)).putExtra(Intent.EXTRA_RETURN_RESULT, true)
 
 /**
- * Batch uninstall panel shown over the Packages page. Opens each app's uninstall screen in turn;
- * when that screen closes it checks whether the app is gone and moves to the next one.
- * Android always asks the user to confirm each uninstall; with the accessibility helper on,
- * DevPages presses those buttons for the apps the user picked.
+ * Batch uninstall / force stop panel shown over the Packages page. Opens each app's uninstall
+ * dialog or App info page in turn; when that screen closes it checks whether the app is gone
+ * (or stopped) and moves to the next one. Android always asks the user to confirm each
+ * uninstall / force stop; with the accessibility helper on, DevPages presses those buttons
+ * (and Back, for force stop) for the apps the user picked.
  */
 @Composable
-fun UninstallRunner(pkgs: List<String>, onFinished: (changed: Boolean) -> Unit) {
+fun BatchRunner(op: BatchOp, pkgs: List<String>, onFinished: (changed: Boolean) -> Unit) {
+    val stop = op == BatchOp.FORCE_STOP
+    val prefKey = if (stop) "stop" else "uninstall"
+    val doneWord = op.doneWord.lowercase()
+    val keptWord = if (stop) "still running" else "still installed"
     val context = LocalContext.current
     val pm = context.packageManager
     val prefs = remember { context.getSharedPreferences("devpages", Context.MODE_PRIVATE) }
@@ -76,13 +91,14 @@ fun UninstallRunner(pkgs: List<String>, onFinished: (changed: Boolean) -> Unit) 
         pkgs.associateWith { p -> runCatching { pm.getApplicationInfo(p, 0).loadLabel(pm).toString() }.getOrDefault(p) }
     }
     var phase by remember { mutableStateOf(Phase.CONFIRM) }
-    var viaAppInfo by remember { mutableStateOf(prefs.getBoolean("uninstall.viaAppInfo", false)) }
-    var auto by remember { mutableStateOf(prefs.getBoolean("uninstall.auto", true)) }
-    val serviceOn by UninstallAutomation.connected.collectAsState()
-    val stopping by UninstallAutomation.stopRequested.collectAsState()
+    var viaAppInfo by remember { mutableStateOf(prefs.getBoolean("uninstall.viaAppInfo", false) || stop) }
+    var auto by remember { mutableStateOf(prefs.getBoolean("$prefKey.auto", true)) }
+    val serviceOn by BatchAutomation.connected.collectAsState()
+    val stopping by BatchAutomation.stopRequested.collectAsState()
     var position by remember { mutableIntStateOf(0) }
+    /** Uninstalled / force stopped (including ones already in that state). */
     val removed = remember { mutableStateListOf<String>() }
-    /** Opened but still installed (user backed out or cancelled the dialog). */
+    /** Opened but still installed / running (user backed out or cancelled the dialog). */
     val kept = remember { mutableStateListOf<String>() }
     /** Skipped with the Skip button, never opened. */
     val skipped = remember { mutableStateListOf<String>() }
@@ -92,36 +108,36 @@ fun UninstallRunner(pkgs: List<String>, onFinished: (changed: Boolean) -> Unit) 
     var nextIdx by remember { mutableIntStateOf(-1) }
     val choice = remember { arrayOfNulls<CompletableDeferred<Choice>>(1) }
 
-    // Completes when the uninstall screen we opened closes (back, cancel or app removed).
+    // Completes when the screen we opened closes (back, cancel, app removed or stopped + Back).
     val pending = remember { arrayOfNulls<CompletableDeferred<Unit>>(1) }
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { pending[0]?.complete(Unit) }
 
     fun publish(current: String) {
-        UninstallAutomation.status.value = UninstallAutomation.Status(position, pkgs.size, removed.size, kept.size + skipped.size, current, UninstallAutomation.stopRequested.value)
+        BatchAutomation.status.value = BatchAutomation.Status(op, position, pkgs.size, removed.size, kept.size + skipped.size, current, BatchAutomation.stopRequested.value)
     }
 
     LaunchedEffect(phase) {
         if (phase != Phase.RUNNING) return@LaunchedEffect
-        UninstallAutomation.stopRequested.value = false
+        BatchAutomation.stopRequested.value = false
         try {
             var i = 0
             while (i < pkgs.size) {
-                if (UninstallAutomation.stopRequested.value) break
+                if (BatchAutomation.stopRequested.value) break
                 val pkg = pkgs[i]
                 position = i + 1
                 val label = labels.getValue(pkg)
                 publish(label)
                 i++
-                if (!context.isInstalled(pkg)) { removed += pkg; continue }   // already gone
+                if (context.isDone(op, pkg)) { removed += pkg; continue }   // already gone / stopped
                 val automated = auto && serviceOn
-                UninstallAutomation.target = if (automated) UninstallAutomation.Target(pkg, label, viaAppInfo) else null
+                BatchAutomation.target = if (automated) BatchAutomation.Target(pkg, label, op, viaAppInfo) else null
                 val closed = CompletableDeferred<Unit>().also { pending[0] = it }
-                val opened = runCatching { launcher.launch(uninstallIntent(pkg, viaAppInfo)) }.isSuccess
+                val opened = runCatching { launcher.launch(batchIntent(op, pkg, viaAppInfo)) }.isSuccess
                 if (opened) { visited++; closed.await() }
-                UninstallAutomation.target = null
-                // Removal can finish a moment after the screen closes.
+                BatchAutomation.target = null
+                // Removal / stop can finish a moment after the screen closes.
                 var gone = false
-                for (attempt in 0 until 10) { if (!context.isInstalled(pkg)) { gone = true; break }; delay(200) }
+                for (attempt in 0 until 10) { if (context.isDone(op, pkg)) { gone = true; break }; delay(200) }
                 if (gone) removed += pkg else kept += pkg
                 publish(label)
                 if (automated) { delay(700); continue }   // short gap so the floating Stop can be pressed
@@ -141,13 +157,13 @@ fun UninstallRunner(pkgs: List<String>, onFinished: (changed: Boolean) -> Unit) 
                 if (cancelled) break
             }
         } finally {
-            UninstallAutomation.target = null
-            UninstallAutomation.status.value = null
+            BatchAutomation.target = null
+            BatchAutomation.status.value = null
             phase = Phase.DONE
         }
     }
-    LaunchedEffect(stopping) { if (phase == Phase.RUNNING) publish(UninstallAutomation.status.value?.current ?: "") }
-    DisposableEffect(Unit) { onDispose { choice[0]?.complete(Choice.CANCEL); UninstallAutomation.target = null; UninstallAutomation.status.value = null } }
+    LaunchedEffect(stopping) { if (phase == Phase.RUNNING) publish(BatchAutomation.status.value?.current ?: "") }
+    DisposableEffect(Unit) { onDispose { choice[0]?.complete(Choice.CANCEL); BatchAutomation.target = null; BatchAutomation.status.value = null } }
 
     Surface(
         color = MaterialTheme.colorScheme.surfaceContainerHighest, shape = RoundedCornerShape(24.dp), shadowElevation = 8.dp,
@@ -156,7 +172,7 @@ fun UninstallRunner(pkgs: List<String>, onFinished: (changed: Boolean) -> Unit) 
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             when (phase) {
                 Phase.CONFIRM -> {
-                    Text("Uninstall ${pkgs.size} ${if (pkgs.size == 1) "app" else "apps"}", style = MaterialTheme.typography.titleMedium)
+                    Text("${if (stop) "Force stop" else "Uninstall"} ${pkgs.size} ${if (pkgs.size == 1) "app" else "apps"}", style = MaterialTheme.typography.titleMedium)
                     LazyColumn(Modifier.heightIn(max = 180.dp)) {
                         items(pkgs) { p ->
                             Row(Modifier.padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -165,6 +181,10 @@ fun UninstallRunner(pkgs: List<String>, onFinished: (changed: Boolean) -> Unit) 
                             }
                         }
                     }
+                    if (stop) Text(
+                        "Opens Settings > App info for each app; press Force stop, then OK, then Back. Apps already stopped are passed over.",
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    ) else {
                     Text("Open for each app", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     // Segmented button: the selected option gets a checkmark (filter chips read backwards).
                     SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
@@ -180,12 +200,13 @@ fun UninstallRunner(pkgs: List<String>, onFinished: (changed: Boolean) -> Unit) 
                         else "Opens Android's \"Uninstall this app?\" dialog; press OK.",
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
+                    }
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
-                            Text("Press Uninstall / OK for me", style = MaterialTheme.typography.bodyMedium)
+                            Text(if (stop) "Press Force stop / OK / Back for me" else "Press Uninstall / OK for me", style = MaterialTheme.typography.bodyMedium)
                             Text(
                                 if (serviceOn) "Uses the DevPages Pro accessibility helper, only for these apps."
-                                else "Turn on \"DevPages Pro batch uninstall\" in Accessibility settings.",
+                                else "Turn on \"DevPages Pro batch uninstall / stop\" in Accessibility settings.",
                                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
@@ -198,7 +219,7 @@ fun UninstallRunner(pkgs: List<String>, onFinished: (changed: Boolean) -> Unit) 
                         TextButton(onClick = { onFinished(false) }) { Text("Cancel") }
                         Spacer(Modifier.width(8.dp))
                         Button(onClick = {
-                            prefs.edit().putBoolean("uninstall.viaAppInfo", viaAppInfo).putBoolean("uninstall.auto", auto).apply()
+                            prefs.edit().apply { if (!stop) putBoolean("uninstall.viaAppInfo", viaAppInfo) }.putBoolean("$prefKey.auto", auto).apply()
                             phase = Phase.RUNNING
                         }) { Text("Start") }
                     }
@@ -213,10 +234,10 @@ fun UninstallRunner(pkgs: List<String>, onFinished: (changed: Boolean) -> Unit) 
                         modifier = Modifier.fillMaxWidth(),
                     )
                     if (last != null) Text(
-                        "${labels.getValue(last)}: " + if (last in removed) "removed" else "still installed",
+                        "${labels.getValue(last)}: " + if (last in removed) doneWord else keptWord,
                         style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                    Text("Removed ${removed.size} · Still installed ${kept.size} · Skipped ${skipped.size}", style = MaterialTheme.typography.bodySmall)
+                    Text("${op.doneWord} ${removed.size} · ${keptWord.replaceFirstChar { it.uppercase() }} ${kept.size} · Skipped ${skipped.size}", style = MaterialTheme.typography.bodySmall)
                     Text("Next", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         AppIcon(next, size = 32.dp); Spacer(Modifier.width(12.dp))
@@ -226,7 +247,7 @@ fun UninstallRunner(pkgs: List<String>, onFinished: (changed: Boolean) -> Unit) 
                         }
                     }
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
-                        TextButton(onClick = { choice[0]?.complete(Choice.CANCEL) }) { Text("Cancel") }
+                        TextButton(onClick = { choice[0]?.complete(Choice.CANCEL) }) { Text(if (stop) "Abort" else "Cancel") }
                         Spacer(Modifier.width(8.dp))
                         OutlinedButton(onClick = { choice[0]?.complete(Choice.SKIP) }) { Text("Skip") }
                         Spacer(Modifier.width(8.dp))
@@ -237,26 +258,26 @@ fun UninstallRunner(pkgs: List<String>, onFinished: (changed: Boolean) -> Unit) 
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         pkgs.getOrNull(position - 1)?.let { AppIcon(it, size = 28.dp); Spacer(Modifier.width(10.dp)) }
                         Column(Modifier.weight(1f)) {
-                            Text("Uninstalling $position of ${pkgs.size}", style = MaterialTheme.typography.titleSmall)
+                            Text("${op.verbing} $position of ${pkgs.size}", style = MaterialTheme.typography.titleSmall)
                             Text(label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
-                        OutlinedButton(onClick = { UninstallAutomation.stopRequested.value = true }, enabled = !stopping) {
-                            Text(if (stopping) "Stopping…" else "Stop")
+                        OutlinedButton(onClick = { BatchAutomation.stopRequested.value = true }, enabled = !stopping) {
+                            Text(if (stop) (if (stopping) "Aborting…" else "Abort") else if (stopping) "Stopping…" else "Stop")
                         }
                     }
                     LinearProgressIndicator(
                         progress = { (removed.size + kept.size + skipped.size).toFloat() / pkgs.size.coerceAtLeast(1) },
                         modifier = Modifier.fillMaxWidth(),
                     )
-                    Text("Removed ${removed.size} · Still installed ${kept.size}", style = MaterialTheme.typography.bodySmall)
+                    Text("${op.doneWord} ${removed.size} · ${keptWord.replaceFirstChar { it.uppercase() }} ${kept.size}", style = MaterialTheme.typography.bodySmall)
                 }
                 Phase.DONE -> {
                     val notRun = pkgs.size - removed.size - kept.size - skipped.size
-                    Text("Removed ${removed.size} of ${pkgs.size}", style = MaterialTheme.typography.titleMedium)
+                    Text("${op.doneWord} ${removed.size} of ${pkgs.size}", style = MaterialTheme.typography.titleMedium)
                     Text("Visited $visited of ${pkgs.size}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    if (kept.isNotEmpty()) Text("Still installed: " + kept.joinToString { labels.getValue(it) }, style = MaterialTheme.typography.bodySmall)
+                    if (kept.isNotEmpty()) Text("${keptWord.replaceFirstChar { it.uppercase() }}: " + kept.joinToString { labels.getValue(it) }, style = MaterialTheme.typography.bodySmall)
                     if (skipped.isNotEmpty()) Text("Skipped: " + skipped.joinToString { labels.getValue(it) }, style = MaterialTheme.typography.bodySmall)
-                    if (notRun > 0) Text("${if (cancelled) "Cancelled" else "Stopped"} before $notRun more.", style = MaterialTheme.typography.bodySmall)
+                    if (notRun > 0) Text("${if (cancelled || stop) "Aborted" else "Stopped"} before $notRun more.", style = MaterialTheme.typography.bodySmall)
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                         Button(onClick = { onFinished(removed.isNotEmpty()) }) { Text("Close") }
                     }

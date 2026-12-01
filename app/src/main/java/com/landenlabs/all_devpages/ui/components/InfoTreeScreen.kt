@@ -41,7 +41,7 @@ import androidx.compose.material.icons.rounded.PushPin
 import androidx.compose.material.icons.outlined.PushPin
 import androidx.compose.material.icons.rounded.Checklist
 import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.DeleteSweep
+
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
@@ -83,7 +83,9 @@ import com.landenlabs.all_devpages.model.ActionKind
 import com.landenlabs.all_devpages.model.InfoNode
 import com.landenlabs.all_devpages.model.NodeAction
 import com.landenlabs.all_devpages.model.PageHost
+import com.landenlabs.all_devpages.model.RowSelection
 import com.landenlabs.all_devpages.model.toShareText
+import com.landenlabs.all_devpages.model.withSortChoice
 import com.landenlabs.all_devpages.model.withValueChoice
 import com.landenlabs.all_devpages.ui.theme.ValueTextStyle
 import kotlinx.coroutines.launch
@@ -191,8 +193,10 @@ fun InfoTreeScreen(host: PageHost, content: InfoContent) {
     var paused by remember { mutableStateOf(false) }
     val overrides = remember { mutableStateMapOf<String, Boolean>() }
     val opened = remember { mutableStateMapOf<String, Boolean>() }
-    // Multi-select (pages with InfoContent.selection): keys in pick order, and the running batch.
-    var selecting by remember { mutableStateOf(false) }
+    // Multi-select (pages with InfoContent.selections): the action being picked for, keys in
+    // pick order, and the running batch.
+    var active by remember { mutableStateOf<RowSelection?>(null) }
+    val selecting = active != null
     val selected = remember { mutableStateListOf<String>() }
     var batch by remember { mutableStateOf<List<String>?>(null) }
 
@@ -208,7 +212,13 @@ fun InfoTreeScreen(host: PageHost, content: InfoContent) {
     val prefKey = "valueChoice.${host.spec.id}"
     var choice by remember { mutableStateOf(prefs.getString(prefKey, null)?.takeIf { it in content.valueChoices } ?: content.valueChoices.firstOrNull()) }
     // The first choice is the node's own value; others come from InfoNode.alt.
-    val sections = remember(nodes, choice) { nodes?.withValueChoice(choice?.takeIf { it != content.valueChoices.firstOrNull() }) }
+    val sortKey = "sortChoice.${host.spec.id}"
+    var sort by remember { mutableStateOf(prefs.getString(sortKey, null)?.takeIf { it in content.sortChoices } ?: content.sortChoices.firstOrNull()) }
+    // The first choice of each is the provider's own value / order.
+    val sections = remember(nodes, choice, sort) {
+        nodes?.withValueChoice(choice?.takeIf { it != content.valueChoices.firstOrNull() })
+            ?.withSortChoice(sort?.takeIf { it != content.sortChoices.firstOrNull() })
+    }
     val matcher = search.matcher
     val rows = remember(sections, overrides.toMap(), matcher, search.filter) {
         sections?.let { flatten(it, overrides, content.startCollapsed, matcher, search.filter) } ?: emptyList()
@@ -227,11 +237,11 @@ fun InfoTreeScreen(host: PageHost, content: InfoContent) {
         actions = {
             if (content.live) LivePill(!paused)
             IconButton(onClick = { if (search.active) search.close() else search.active = true }) { Icon(Icons.Rounded.Search, "Search") }
-            // Batch action (pro): in the bar, not only the overflow menu, so it can be found.
-            content.selection?.let { sel ->
-                IconButton(onClick = { selecting = !selecting; if (!selecting) selected.clear() }) {
-                    Icon(if (selecting) Icons.Rounded.Close else Icons.Rounded.DeleteSweep, if (selecting) "Cancel selection" else sel.selectLabel)
-                }
+            // Batch actions (pro): in the bar, not only the overflow menu, so they can be found.
+            // While picking, only the active action's button shows, as Cancel.
+            content.selections.forEach { sel ->
+                if (active == null) IconButton(onClick = { active = sel }) { Icon(sel.icon, sel.selectLabel) }
+                else if (active === sel) IconButton(onClick = { active = null; selected.clear() }) { Icon(Icons.Rounded.Close, "Cancel selection") }
             }
             if (content.live) PauseButton(paused) { paused = !paused }
             else IconButton(onClick = { refresh++ }) { Icon(Icons.Rounded.Refresh, "Refresh") }
@@ -243,17 +253,22 @@ fun InfoTreeScreen(host: PageHost, content: InfoContent) {
                 sections?.let { context.copyText(title, it.toShareText(title)); scope.launch { snackbar.showSnackbar("Page copied") } }
             },
             MenuAction("Share page", Icons.Rounded.Share) { sections?.let { context.shareText("DevPages · $title", it.toShareText(title)) } },
-            *listOfNotNull(content.selection?.let { sel ->
-                MenuAction(if (selecting) "Cancel selection" else sel.selectLabel, Icons.Rounded.Checklist) {
-                    selecting = !selecting; if (!selecting) selected.clear()
-                }
-            }).toTypedArray(),
+            *(if (selecting) listOf(MenuAction("Cancel selection", Icons.Rounded.Checklist) { active = null; selected.clear() })
+            else content.selections.map { sel -> MenuAction(sel.selectLabel, Icons.Rounded.Checklist) { active = sel } }).toTypedArray(),
             MenuAction(if (host.pinned) "Unpin from Home" else "Pin to Home", if (host.pinned) Icons.Rounded.PushPin else Icons.Outlined.PushPin) { host.onTogglePin() },
         ),
         belowBar = {
             if (search.active) PageSearchBar(search, matchIdx.size)
-            if (content.valueChoices.isNotEmpty()) ValueChoiceRow(content.valueChoices, choice) {
-                choice = it; prefs.edit().putString(prefKey, it).apply()
+            if (content.valueChoices.isNotEmpty() || content.sortChoices.isNotEmpty()) Row(
+                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 2.dp),
+                horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically,
+            ) {
+                if (content.valueChoices.isNotEmpty()) ChoiceMenu("Show", "Choose value", content.valueChoices, choice) {
+                    choice = it; prefs.edit().putString(prefKey, it).apply()
+                }
+                if (content.sortChoices.isNotEmpty()) ChoiceMenu("Sort", "Choose order", content.sortChoices, sort) {
+                    sort = it; prefs.edit().putString(sortKey, it).apply()
+                }
             }
         },
     ) {
@@ -298,15 +313,15 @@ fun InfoTreeScreen(host: PageHost, content: InfoContent) {
                     )
                 }
             }
-                val sel = content.selection
+                val sel = active
                 if (sel != null && batch != null) Box(Modifier.align(Alignment.BottomCenter)) {
                     sel.runner(batch!!) { changed ->
-                        batch = null; selecting = false; selected.clear()
+                        batch = null; active = null; selected.clear()
                         if (changed) refresh++
                     }
                 } else if (sel != null && selecting) SelectionBar(
                     count = selected.size, verb = sel.verb, modifier = Modifier.align(Alignment.BottomCenter),
-                    onClear = { selected.clear() }, onCancel = { selecting = false; selected.clear() },
+                    onClear = { selected.clear() }, onCancel = { active = null; selected.clear() },
                     onRun = { batch = selected.toList() },
                 )
             }
@@ -527,17 +542,17 @@ fun KeyValueLayout(modifier: Modifier = Modifier, content: @Composable () -> Uni
     }
 }
 
-/** "Show: Version ▾" menu that picks which compact value appears to the right of each row. */
+/** "Show: Version ▾" / "Sort: Name ▾" chip menu: which compact value each row shows, or row order. */
 @Composable
-private fun ValueChoiceRow(choices: List<String>, selected: String?, onPick: (String) -> Unit) {
+private fun ChoiceMenu(title: String, description: String, choices: List<String>, selected: String?, onPick: (String) -> Unit) {
     var open by remember { mutableStateOf(false) }
-    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text("Show", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(title, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Box(Modifier.padding(start = 8.dp)) {
             androidx.compose.material3.FilterChip(
                 selected = true, onClick = { open = true },
                 label = { Text(selected ?: choices.first()) },
-                trailingIcon = { Icon(Icons.Rounded.KeyboardArrowDown, "Choose value", Modifier.size(18.dp)) },
+                trailingIcon = { Icon(Icons.Rounded.KeyboardArrowDown, description, Modifier.size(18.dp)) },
             )
             androidx.compose.material3.DropdownMenu(open, onDismissRequest = { open = false }) {
                 choices.forEach { c ->

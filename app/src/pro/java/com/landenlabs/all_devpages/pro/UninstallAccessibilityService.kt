@@ -16,17 +16,25 @@ import android.view.accessibility.AccessibilityNodeInfo
 import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.TextView
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /**
- * Presses the buttons of Android's own uninstall screens for the one app the batch runner is
- * on ([UninstallAutomation.target]), and shows a floating progress panel with Stop while a batch
- * runs. Same idea as all-Stop's force-stop service.
+ * Presses the buttons of Android's own uninstall and App info screens for the one app the batch
+ * runner is on ([BatchAutomation.target]), and shows a floating progress panel with Stop / Abort
+ * while a batch runs. Same idea as all-Stop's force-stop service.
  *
- * Safety: it acts only while a target is set, only when the screen names that app, and presses
- * each button at most once per app. Everything else is ignored.
+ * Uninstall: Uninstall (App info) then OK; the screen closes itself when the app is gone.
+ * Force stop: Force stop then OK on the App info page, then Back to return to DevPages.
+ *
+ * Safety: it acts only while a target is set, only when the screen names that app (the force
+ * stop dialog doesn't, so it is pressed only right after Force stop was pressed for that app),
+ * and presses each button at most once per app. Everything else is ignored.
+ *
+ * (Class name kept from when it only uninstalled, so an already enabled service stays enabled.)
  */
 class UninstallAccessibilityService : AccessibilityService() {
     private val scope = MainScope()
@@ -36,9 +44,14 @@ class UninstallAccessibilityService : AccessibilityService() {
     /** Package for which each step was already pressed (one press per app). */
     private var pressedUninstall: String? = null
     private var pressedConfirm: String? = null
-    private var lastTarget: UninstallAutomation.Target? = null
+    private var pressedForceStop: String? = null
+    private var confirmedForceStop: String? = null
+    private var pressedBack: String? = null
+    private var disabledCheck: Job? = null
+    private var lastTarget: BatchAutomation.Target? = null
     private lateinit var uninstallWords: Set<String>
     private lateinit var confirmWords: Set<String>
+    private lateinit var forceStopWords: Set<String>
 
     override fun onServiceConnected() {
         super.onServiceConnected()
@@ -52,13 +65,14 @@ class UninstallAccessibilityService : AccessibilityService() {
         // Button words in the device language, from the apps that show them, plus English.
         uninstallWords = setOfNotNull("Uninstall", localized("com.android.settings", "uninstall_text"))
         confirmWords = setOfNotNull("OK", "Uninstall", getString(android.R.string.ok), localized("com.android.settings", "uninstall_text"))
-        UninstallAutomation.connected.value = true
-        scope.launch { UninstallAutomation.status.collect { showOverlay(it) } }
+        forceStopWords = setOfNotNull("Force stop", localized("com.android.settings", "force_stop"))
+        BatchAutomation.connected.value = true
+        scope.launch { BatchAutomation.status.collect { showOverlay(it) } }
     }
 
     override fun onDestroy() {
-        UninstallAutomation.connected.value = false
-        UninstallAutomation.target = null
+        BatchAutomation.connected.value = false
+        BatchAutomation.target = null
         removeOverlay()
         scope.cancel()
         super.onDestroy()
@@ -67,11 +81,18 @@ class UninstallAccessibilityService : AccessibilityService() {
     override fun onInterrupt() {}
 
     override fun onAccessibilityEvent(event: AccessibilityEvent) {
-        val t = UninstallAutomation.target ?: return
+        val t = BatchAutomation.target ?: return
         // New target (even the same app again in a later batch): allow one press per step again.
-        if (t !== lastTarget) { lastTarget = t; pressedUninstall = null; pressedConfirm = null }
-        if (UninstallAutomation.stopRequested.value && pressedUninstall != t.pkg && pressedConfirm != t.pkg) return
+        if (t !== lastTarget) {
+            lastTarget = t; pressedUninstall = null; pressedConfirm = null
+            pressedForceStop = null; confirmedForceStop = null; pressedBack = null; disabledCheck?.cancel()
+        }
         val root = rootInActiveWindow ?: return
+        if (t.op == BatchOp.FORCE_STOP) forceStop(t, root) else uninstall(t, root)
+    }
+
+    private fun uninstall(t: BatchAutomation.Target, root: AccessibilityNodeInfo) {
+        if (BatchAutomation.stopRequested.value && pressedUninstall != t.pkg && pressedConfirm != t.pkg) return
         // The screen must name the app being removed (App info page or "Uninstall <app>?" dialog).
         if (root.findAccessibilityNodeInfosByText(t.label).isEmpty()) return
 
@@ -95,13 +116,56 @@ class UninstallAccessibilityService : AccessibilityService() {
         }
     }
 
+    private fun forceStop(t: BatchAutomation.Target, root: AccessibilityNodeInfo) {
+        val inProgress = pressedForceStop == t.pkg
+        if (BatchAutomation.stopRequested.value && !inProgress) return
+        // "Force stop?" confirm dialog: it doesn't name the app, so press OK only right after we
+        // pressed Force stop for this app.
+        if (inProgress && confirmedForceStop != t.pkg) {
+            root.findAccessibilityNodeInfosByViewId("android:id/button1").firstOrNull { it.isEnabled && clickable(it) != null }?.let { ok ->
+                confirmedForceStop = t.pkg
+                clickable(ok)?.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+            }
+            return
+        }
+        // Everything else happens on this app's App info page.
+        if (root.findAccessibilityNodeInfosByText(t.label).isEmpty()) return
+        if (confirmedForceStop == t.pkg) { backOnce(t); return }   // stopped: return to DevPages
+        if (inProgress) return
+        val button = findButton(root, forceStopWords, enabledOnly = false) ?: return
+        if (button.isEnabled) {
+            pressedForceStop = t.pkg
+            clickable(button)?.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+        } else if (disabledCheck?.isActive != true) {
+            // Disabled = already stopped. Settings can enable it a moment after the page opens
+            // (it asks the app first), so look again before going back.
+            disabledCheck = scope.launch {
+                delay(1500)
+                val now = rootInActiveWindow ?: return@launch
+                if (BatchAutomation.target !== t || pressedForceStop == t.pkg) return@launch
+                if (now.findAccessibilityNodeInfosByText(t.label).isEmpty()) return@launch
+                if (findButton(now, forceStopWords, enabledOnly = false)?.isEnabled == false) backOnce(t)
+            }
+        }
+    }
+
+    /** Presses Back once for [t] (closes App info), after the confirm dialog has gone. */
+    private fun backOnce(t: BatchAutomation.Target) {
+        if (pressedBack == t.pkg) return
+        pressedBack = t.pkg
+        scope.launch {
+            delay(500)
+            if (BatchAutomation.target === t) performGlobalAction(GLOBAL_ACTION_BACK)
+        }
+    }
+
     private fun isDialog(root: AccessibilityNodeInfo) = root.packageName?.contains("packageinstaller") == true ||
         root.findAccessibilityNodeInfosByViewId("android:id/button2").isNotEmpty()
 
-    /** First enabled node whose whole text is one of [words] ("Uninstall" but not "Uninstall updates"). */
-    private fun findButton(root: AccessibilityNodeInfo, words: Set<String>): AccessibilityNodeInfo? =
+    /** First (enabled) node whose whole text is one of [words] ("Uninstall" but not "Uninstall updates"). */
+    private fun findButton(root: AccessibilityNodeInfo, words: Set<String>, enabledOnly: Boolean = true): AccessibilityNodeInfo? =
         words.asSequence().flatMap { w -> root.findAccessibilityNodeInfosByText(w).asSequence() }
-            .firstOrNull { n -> n.isEnabled && words.any { it.equals(n.text?.toString()?.trim(), ignoreCase = true) } && clickable(n) != null }
+            .firstOrNull { n -> (n.isEnabled || !enabledOnly) && words.any { it.equals(n.text?.toString()?.trim(), ignoreCase = true) } && clickable(n) != null }
 
     /** The node itself or its nearest clickable parent (text is often inside the button view). */
     private fun clickable(n: AccessibilityNodeInfo): AccessibilityNodeInfo? {
@@ -117,22 +181,23 @@ class UninstallAccessibilityService : AccessibilityService() {
 
     // ---- Floating progress panel (accessibility overlay: no extra permission needed) ----
 
-    private fun showOverlay(s: UninstallAutomation.Status?) {
+    private fun showOverlay(s: BatchAutomation.Status?) {
         if (s == null) { removeOverlay(); return }
         if (overlay == null) createOverlay()
         overlayText?.text = buildString {
-            append("Uninstalling ${s.position} of ${s.total}")
+            append("${s.op.verbing} ${s.position} of ${s.total}")
             if (s.current.isNotEmpty()) append(" · ").append(s.current)
-            append("\nRemoved ${s.removed} · Skipped ${s.skipped}")
+            append("\n${s.op.doneWord} ${s.done} · Skipped ${s.skipped}")
         }
+        val abort = s.op == BatchOp.FORCE_STOP   // "Stop" would read as "force stop this app"
         overlayStop?.isEnabled = !s.stopping
-        overlayStop?.text = if (s.stopping) "Stopping…" else "Stop"
+        overlayStop?.text = if (abort) (if (s.stopping) "Aborting…" else "Abort") else if (s.stopping) "Stopping…" else "Stop"
     }
 
     private fun createOverlay() {
         val dp = { v: Int -> TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v.toFloat(), resources.displayMetrics).toInt() }
         val label = TextView(this).apply { setTextColor(0xFFFFFFFF.toInt()); textSize = 14f }
-        val stop = Button(this).apply { text = "Stop"; setOnClickListener { UninstallAutomation.stopRequested.value = true } }
+        val stop = Button(this).apply { text = "Stop"; setOnClickListener { BatchAutomation.stopRequested.value = true } }
         val panel = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL

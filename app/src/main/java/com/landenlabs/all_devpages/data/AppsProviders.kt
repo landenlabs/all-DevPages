@@ -26,6 +26,7 @@ import com.landenlabs.all_devpages.model.InfoBuilder
 import com.landenlabs.all_devpages.model.ActionKind
 import com.landenlabs.all_devpages.model.InfoNode
 import com.landenlabs.all_devpages.model.NodeAction
+import com.landenlabs.all_devpages.model.SORT_NAME
 import com.landenlabs.all_devpages.model.info
 import java.io.File
 import java.text.DateFormat
@@ -38,6 +39,8 @@ const val PKG_UPDATED = "Updated date"
 const val PKG_MIN_SDK = "Min SDK"
 const val PKG_TARGET_SDK = "Target SDK"
 val PACKAGE_VALUE_CHOICES = listOf(PKG_VERSION, PKG_APK_SIZE, PKG_INSTALLED, PKG_UPDATED, PKG_MIN_SDK, PKG_TARGET_SDK)
+/** "Default" keeps each section's own order (name, last used, cache size). */
+val PACKAGE_SORT_CHOICES = listOf("Default", SORT_NAME, PKG_APK_SIZE, PKG_INSTALLED, PKG_UPDATED, PKG_MIN_SDK, PKG_TARGET_SDK)
 
 private fun shortDate(ms: Long): String = if (ms <= 0) "—" else java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(Date(ms))
 
@@ -68,10 +71,17 @@ fun packagesInfo(context: Context): List<InfoNode> {
             put(PKG_MIN_SDK, if (Build.VERSION.SDK_INT >= 24 && ai != null) "API ${ai.minSdkVersion}" else "—")
             put(PKG_TARGET_SDK, ai?.let { "API ${it.targetSdkVersion}" } ?: "—")
         }
+        val sort = buildMap {
+            put(PKG_APK_SIZE, apkBytes)
+            put(PKG_INSTALLED, p.firstInstallTime)
+            put(PKG_UPDATED, p.lastUpdateTime)
+            if (Build.VERSION.SDK_INT >= 24 && ai != null) put(PKG_MIN_SDK, ai.minSdkVersion.toLong())
+            ai?.let { put(PKG_TARGET_SDK, it.targetSdkVersion.toLong()) }
+        }
         val comps = components(pm, p.packageName)
         // Only user-installed apps (and never this app) can be picked for batch uninstall.
         val selectable = ai != null && ai.flags and ApplicationInfo.FLAG_SYSTEM == 0 && p.packageName != context.packageName
-        return InfoNode(label, p.versionName ?: "—", alt = alt, actions = appActions(pm, p.packageName), iconPkg = p.packageName,
+        return InfoNode(label, p.versionName ?: "—", alt = alt, sort = sort, actions = appActions(pm, p.packageName), iconPkg = p.packageName,
             selectKey = p.packageName.takeIf { selectable }, children = info {
             item("Package", p.packageName)
             item("Version code", if (Build.VERSION.SDK_INT >= 28) p.longVersionCode else p.versionCode)
@@ -269,7 +279,7 @@ private fun storageSection(context: Context, pkgs: List<PackageInfo>, nodes: Map
     val rows = targets.mapNotNull { p ->
         val st = runCatching { ssm.queryStatsForPackage(StorageManager.UUID_DEFAULT, p.packageName, user) }.getOrNull() ?: return@mapNotNull null
         val base = nodes[p.packageName] ?: return@mapNotNull null
-        st.cacheBytes to InfoNode(base.label, bytes(st.cacheBytes), iconPkg = p.packageName, actions = base.actions, selectKey = base.selectKey, children = info {
+        st.cacheBytes to InfoNode(base.label, bytes(st.cacheBytes), iconPkg = p.packageName, actions = base.actions, selectKey = base.selectKey, sort = base.sort, children = info {
             item("Cache", bytes(st.cacheBytes))
             item("Data (incl. cache)", bytes(st.dataBytes))
             item("App", bytes(st.appBytes))

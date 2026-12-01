@@ -251,7 +251,11 @@ fun StatRow(stats: List<Pair<String, String>>, modifier: Modifier = Modifier) {
 
 @Composable
 fun LoadingState(modifier: Modifier = Modifier) {
-    Box(modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+    // Twice the default size on tablets and other large screens (smallest width 600dp+).
+    val large = androidx.compose.ui.platform.LocalConfiguration.current.smallestScreenWidthDp >= 600
+    Box(modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        if (large) CircularProgressIndicator(Modifier.size(80.dp), strokeWidth = 8.dp) else CircularProgressIndicator()
+    }
 }
 
 @Composable

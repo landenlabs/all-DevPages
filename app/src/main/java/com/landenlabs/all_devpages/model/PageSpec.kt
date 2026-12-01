@@ -40,10 +40,15 @@ class InfoContent(
      * default and maps to InfoNode.value. Shows a "Show: ▾" menu when not empty.
      */
     val valueChoices: List<String> = emptyList(),
+    /**
+     * Names of row orders for a "Sort: ▾" menu (InfoNode.sort keys, or SORT_NAME). The first
+     * is the default and keeps the provider's order. Shows the menu when not empty.
+     */
+    val sortChoices: List<String> = emptyList(),
     /** Optional composable above the tree (meters, charts, toggles). */
     val header: (@Composable () -> Unit)? = null,
-    /** Multi-select on rows that have [InfoNode.selectKey], with a batch action (pro builds). */
-    val selection: RowSelection? = null,
+    /** Multi-select on rows that have [InfoNode.selectKey], one entry per batch action (pro builds). */
+    val selections: List<RowSelection> = emptyList(),
 ) : PageContent
 
 /**
@@ -54,6 +59,8 @@ class InfoContent(
 class RowSelection(
     val verb: String,
     val selectLabel: String,
+    /** Top-bar button that starts selecting for this action. */
+    val icon: ImageVector,
     val runner: @Composable (keys: List<String>, onFinished: (changed: Boolean) -> Unit) -> Unit,
 )
 
