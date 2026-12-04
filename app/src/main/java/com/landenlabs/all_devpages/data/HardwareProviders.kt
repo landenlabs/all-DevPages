@@ -52,7 +52,11 @@ fun sensorsInfo(context: Context): List<InfoNode> {
 }
 
 private val batteryStatus = mapOf(1 to "unknown", 2 to "charging", 3 to "discharging", 4 to "not charging", 5 to "full")
-private val batteryHealth = mapOf(1 to "unknown", 2 to "good", 3 to "overheat", 4 to "dead", 5 to "over voltage", 6 to "failure", 7 to "cold")
+// Public BatteryManager codes are 1-7; newer health HALs (e.g. Pixel) also report 11 and 12.
+private val batteryHealth = mapOf(
+    1 to "unknown", 2 to "good", 3 to "overheat", 4 to "dead", 5 to "over voltage",
+    6 to "failure", 7 to "cold", 11 to "not available", 12 to "inconsistent",
+)
 private val batteryPlug = mapOf(0 to "unplugged", 1 to "AC", 2 to "USB", 4 to "wireless", 8 to "dock")
 
 fun batteryInfo(context: Context): Flow<List<InfoNode>> = batteryFlow(context).mapFlow { b ->
@@ -62,7 +66,7 @@ fun batteryInfo(context: Context): Flow<List<InfoNode>> = batteryFlow(context).m
             item("Level", pct(b.level), actions = SysActions.batteryUsage(context))
             item("Status", batteryStatus[b.status] ?: b.status.toString())
             item("Plugged", batteryPlug[b.plugged] ?: b.plugged.toString())
-            item("Health", batteryHealth[b.health] ?: b.health.toString())
+            item("Health", constName(batteryHealth, b.health))
             item("Charging", bm.isCharging)
             if (Build.VERSION.SDK_INT >= 28) bm.computeChargeTimeRemaining().takeIf { it > 0 }?.let { item("Time to full", duration(it)) }
         }

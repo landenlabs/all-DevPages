@@ -12,3 +12,6 @@ app/google-services.json
 
 # Local signed bundle output
 app/free/
+
+# Play Console justification material (videos, slides)
+private/
