@@ -11,6 +11,7 @@ import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
 import android.view.WindowManager
+import android.util.Log
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
 import android.widget.Button
@@ -36,6 +37,8 @@ import kotlinx.coroutines.launch
  *
  * (Class name kept from when it only uninstalled, so an already enabled service stays enabled.)
  */
+private const val TAG = "DevPagesA11y"
+
 class UninstallAccessibilityService : AccessibilityService() {
     private val scope = MainScope()
     private var overlay: View? = null
@@ -52,6 +55,7 @@ class UninstallAccessibilityService : AccessibilityService() {
     private lateinit var uninstallWords: Set<String>
     private lateinit var confirmWords: Set<String>
     private lateinit var forceStopWords: Set<String>
+    private lateinit var okWords: Set<String>
 
     override fun onServiceConnected() {
         super.onServiceConnected()
@@ -66,6 +70,7 @@ class UninstallAccessibilityService : AccessibilityService() {
         uninstallWords = setOfNotNull("Uninstall", localized("com.android.settings", "uninstall_text"))
         confirmWords = setOfNotNull("OK", "Uninstall", getString(android.R.string.ok), localized("com.android.settings", "uninstall_text"))
         forceStopWords = setOfNotNull("Force stop", localized("com.android.settings", "force_stop"))
+        okWords = setOfNotNull("OK", getString(android.R.string.ok), localized("com.android.settings", "dlg_ok"))
         BatchAutomation.connected.value = true
         scope.launch { BatchAutomation.status.collect { showOverlay(it) } }
     }
@@ -87,14 +92,16 @@ class UninstallAccessibilityService : AccessibilityService() {
             lastTarget = t; pressedUninstall = null; pressedConfirm = null
             pressedForceStop = null; confirmedForceStop = null; pressedBack = null; disabledCheck?.cancel()
         }
-        val root = rootInActiveWindow ?: return
+        val root = rootInActiveWindow
+        Log.d(TAG, "event ${AccessibilityEvent.eventTypeToString(event.eventType)} pkg=${event.packageName} root=${root?.packageName} target=${t.pkg} label='${t.label}'")
+        if (root == null) return
         if (t.op == BatchOp.FORCE_STOP) forceStop(t, root) else uninstall(t, root)
     }
 
     private fun uninstall(t: BatchAutomation.Target, root: AccessibilityNodeInfo) {
         if (BatchAutomation.stopRequested.value && pressedUninstall != t.pkg && pressedConfirm != t.pkg) return
         // The screen must name the app being removed (App info page or "Uninstall <app>?" dialog).
-        if (root.findAccessibilityNodeInfosByText(t.label).isEmpty()) return
+        if (findByText(root, t.label).isEmpty()) return
 
         // A confirm dialog: AlertDialog positive button.
         val positive = root.findAccessibilityNodeInfosByViewId("android:id/button1").firstOrNull { it.isEnabled && clickable(it) != null }
@@ -122,17 +129,22 @@ class UninstallAccessibilityService : AccessibilityService() {
         // "Force stop?" confirm dialog: it doesn't name the app, so press OK only right after we
         // pressed Force stop for this app.
         if (inProgress && confirmedForceStop != t.pkg) {
-            root.findAccessibilityNodeInfosByViewId("android:id/button1").firstOrNull { it.isEnabled && clickable(it) != null }?.let { ok ->
+            // Classic AlertDialog has android:id/button1; the Compose (SpaActivity) dialog on
+            // newer Settings has no view ids, so fall back to the OK button's text.
+            (root.findAccessibilityNodeInfosByViewId("android:id/button1").firstOrNull { it.isEnabled && clickable(it) != null }
+                ?: findButton(root, okWords))?.let { ok ->
                 confirmedForceStop = t.pkg
                 clickable(ok)?.performAction(AccessibilityNodeInfo.ACTION_CLICK)
             }
             return
         }
         // Everything else happens on this app's App info page.
-        if (root.findAccessibilityNodeInfosByText(t.label).isEmpty()) return
+        if (findByText(root, t.label).isEmpty()) { Log.d(TAG, "label not on screen"); return }
         if (confirmedForceStop == t.pkg) { backOnce(t); return }   // stopped: return to DevPages
         if (inProgress) return
-        val button = findButton(root, forceStopWords, enabledOnly = false) ?: return
+        val button = findButton(root, forceStopWords, enabledOnly = false)
+        Log.d(TAG, "forceStop words=$forceStopWords button=${button?.let { "enabled=${it.isEnabled} text=${it.text}" }} inProgress=$inProgress confirmed=$confirmedForceStop")
+        if (button == null) return
         if (button.isEnabled) {
             pressedForceStop = t.pkg
             clickable(button)?.performAction(AccessibilityNodeInfo.ACTION_CLICK)
@@ -143,7 +155,7 @@ class UninstallAccessibilityService : AccessibilityService() {
                 delay(1500)
                 val now = rootInActiveWindow ?: return@launch
                 if (BatchAutomation.target !== t || pressedForceStop == t.pkg) return@launch
-                if (now.findAccessibilityNodeInfosByText(t.label).isEmpty()) return@launch
+                if (findByText(now, t.label).isEmpty()) return@launch
                 if (findButton(now, forceStopWords, enabledOnly = false)?.isEnabled == false) backOnce(t)
             }
         }
@@ -164,8 +176,24 @@ class UninstallAccessibilityService : AccessibilityService() {
 
     /** First (enabled) node whose whole text is one of [words] ("Uninstall" but not "Uninstall updates"). */
     private fun findButton(root: AccessibilityNodeInfo, words: Set<String>, enabledOnly: Boolean = true): AccessibilityNodeInfo? =
-        words.asSequence().flatMap { w -> root.findAccessibilityNodeInfosByText(w).asSequence() }
+        words.asSequence().flatMap { w -> findByText(root, w).asSequence() }
             .firstOrNull { n -> (n.isEnabled || !enabledOnly) && words.any { it.equals(n.text?.toString()?.trim(), ignoreCase = true) } && clickable(n) != null }
+
+    /**
+     * Nodes whose text or content description contains [s] (ignoring case), like
+     * findAccessibilityNodeInfosByText. That API finds nothing on the Compose (SpaActivity)
+     * App info page of newer Settings, so fall back to walking the tree.
+     */
+    private fun findByText(root: AccessibilityNodeInfo, s: String): List<AccessibilityNodeInfo> {
+        root.findAccessibilityNodeInfosByText(s).takeIf { it.isNotEmpty() }?.let { return it }
+        val out = mutableListOf<AccessibilityNodeInfo>()
+        fun walk(n: AccessibilityNodeInfo, depth: Int) {
+            if (n.text?.contains(s, ignoreCase = true) == true || n.contentDescription?.contains(s, ignoreCase = true) == true) out += n
+            if (depth < 40) for (i in 0 until n.childCount) n.getChild(i)?.let { walk(it, depth + 1) }
+        }
+        walk(root, 0)
+        return out
+    }
 
     /** The node itself or its nearest clickable parent (text is often inside the button view). */
     private fun clickable(n: AccessibilityNodeInfo): AccessibilityNodeInfo? {

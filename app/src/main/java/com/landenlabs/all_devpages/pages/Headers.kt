@@ -27,6 +27,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.landenlabs.all_devpages.data.SysActions
 import com.landenlabs.all_devpages.data.batteryFlow
 import com.landenlabs.all_devpages.data.bytes
 import com.landenlabs.all_devpages.data.f1
@@ -38,6 +39,7 @@ import com.landenlabs.all_devpages.ui.components.LineChart
 import com.landenlabs.all_devpages.ui.components.MeterBar
 import com.landenlabs.all_devpages.ui.components.StatRow
 import com.landenlabs.all_devpages.ui.components.rememberHistory
+import com.landenlabs.all_devpages.ui.components.runNodeAction
 import com.landenlabs.all_devpages.ui.theme.LocalDevColors
 import com.landenlabs.all_devpages.ui.theme.ValueTextStyle
 
@@ -92,15 +94,18 @@ fun TorchHeader() {
 
 @Composable
 fun StorageHeader() {
+    val context = LocalContext.current
     val s = remember { runCatching { StatFs(Environment.getDataDirectory().path) }.getOrNull() }
     val total = s?.totalBytes ?: 0; val free = s?.availableBytes ?: 0
-    DevCard {
+    // Tap opens the device's cleaner (Files by Google, Device care, ...), else Storage settings.
+    val open = remember { (SysActions.freeUpSpace(context) + SysActions.storage(context)).firstOrNull() }
+    DevCard(onClick = open?.let { a -> { context.runNodeAction(a); Unit } }) {
         Column(Modifier.padding(16.dp)) {
             Text("${bytes(total - free)} used of ${bytes(total)}", style = MaterialTheme.typography.titleLarge)
             Spacer(Modifier.height(8.dp))
             MeterBar(if (total > 0) (total - free) / total.toFloat() else 0f, height = 12.dp)
             Spacer(Modifier.height(4.dp))
-            Text("${bytes(free)} free", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("${bytes(free)} free" + (open?.let { " · tap for ${it.label.lowercase()}" } ?: ""), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }

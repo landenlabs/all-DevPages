@@ -126,7 +126,7 @@ object Pages {
             InfoContent(staticSource { processInfo(it) },
                 note = "Android 7+ hides other apps' processes, so only this app's process is shown.")),
         PageSpec("storage", Section.APPS, "Storage", "Partitions, volumes, app directories", Icons.Rounded.Storage,
-            InfoContent(staticSource { storageInfo(it) }, header = { StorageHeader() })),
+            InfoContent(staticSource { storageInfo(it) }, header = { StorageHeader() }, pageActions = { SysActions.storageMenu(it) })),
         PageSpec("files", Section.APPS, "Files", "Browse, search, preview and manage files", Icons.Rounded.FolderOpen,
             CustomContent { FilesPage(it) }),
 

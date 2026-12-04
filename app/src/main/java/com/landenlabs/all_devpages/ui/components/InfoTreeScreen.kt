@@ -199,6 +199,7 @@ fun InfoTreeScreen(host: PageHost, content: InfoContent) {
     val selecting = active != null
     val selected = remember { mutableStateListOf<String>() }
     var batch by remember { mutableStateOf<List<String>?>(null) }
+    val pageActions = remember { content.pageActions(context) }
 
     LaunchedEffect(refresh, paused) {
         if (paused) return@LaunchedEffect
@@ -255,6 +256,9 @@ fun InfoTreeScreen(host: PageHost, content: InfoContent) {
             MenuAction("Share page", Icons.Rounded.Share) { sections?.let { context.shareText("DevPages · $title", it.toShareText(title)) } },
             *(if (selecting) listOf(MenuAction("Cancel selection", Icons.Rounded.Checklist) { active = null; selected.clear() })
             else content.selections.map { sel -> MenuAction(sel.selectLabel, Icons.Rounded.Checklist) { active = sel } }).toTypedArray(),
+            *pageActions.map { a ->
+                MenuAction(a.label, actionIcon(a.kind)) { if (!context.runNodeAction(a)) scope.launch { snackbar.showSnackbar("Can't open ${a.label}") } }
+            }.toTypedArray(),
             MenuAction(if (host.pinned) "Unpin from Home" else "Pin to Home", if (host.pinned) Icons.Rounded.PushPin else Icons.Outlined.PushPin) { host.onTogglePin() },
         ),
         belowBar = {

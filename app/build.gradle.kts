@@ -110,6 +110,32 @@ tasks.configureEach {
     }
 }
 
+// ./gradlew listFlavors - print product flavors and the build variants they produce.
+tasks.register("listFlavors") {
+    group = "help"
+    description = "Lists the product flavors and build variants of the app module."
+    // Resolve at configuration time into plain strings (configuration-cache safe).
+    val flavorLines = android.productFlavors.map { f ->
+        val extras = listOfNotNull(
+            f.dimension?.let { "dimension=$it" },
+            "default".takeIf { f.isDefault },
+            f.applicationIdSuffix?.let { "applicationIdSuffix=$it" },
+            f.versionNameSuffix?.let { "versionNameSuffix=$it" },
+        )
+        "  ${f.name}" + if (extras.isEmpty()) "" else "  (${extras.joinToString(", ")})"
+    }
+    val buildTypes = android.buildTypes.map { it.name }
+    val variants = android.productFlavors.flatMap { f ->
+        buildTypes.map { bt -> f.name + bt.replaceFirstChar { it.uppercase() } }
+    }
+    doLast {
+        println("Flavors:")
+        flavorLines.forEach { println(it) }
+        println("Build variants:")
+        variants.forEach { println("  $it") }
+    }
+}
+
 // AGP names APKs "<archivesName>-<flavor>-<buildType>.apk" (e.g. devpage-v6.11.26-pro-debug.apk).
 base {
     archivesName.set("devpage-v${android.defaultConfig.versionName}")

@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
+import android.os.storage.StorageManager
 import android.provider.Settings
 import com.landenlabs.all_devpages.model.ActionKind
 import com.landenlabs.all_devpages.model.NodeAction
@@ -67,6 +68,20 @@ object SysActions {
     fun developer(c: Context) = listOfNotNull(settings(c, "Developer options", Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS))
     fun storage(c: Context) = listOfNotNull(settings(c, "Storage settings", Settings.ACTION_INTERNAL_STORAGE_SETTINGS))
     fun memoryCard(c: Context) = listOfNotNull(settings(c, "SD card settings", Settings.ACTION_MEMORY_CARD_SETTINGS))
+    /** The device's cleaner: Files by Google, Samsung Device care, AOSP Storage manager. */
+    fun freeUpSpace(c: Context) = listOfNotNull(settings(c, "Free up space", StorageManager.ACTION_MANAGE_STORAGE))
+    fun allApps(c: Context) = listOfNotNull(settings(c, "All apps", Settings.ACTION_MANAGE_ALL_APPLICATIONS_SETTINGS))
+    /** Every app that can free up space (often both a system cleaner and Files by Google), labelled by app. */
+    fun cleaners(c: Context): List<NodeAction> {
+        val pm = c.packageManager
+        @Suppress("DEPRECATION")
+        val infos = pm.queryIntentActivities(Intent(StorageManager.ACTION_MANAGE_STORAGE), PackageManager.MATCH_DEFAULT_ONLY)
+        return infos.distinctBy { it.activityInfo.packageName }.map {
+            NodeAction("Free up space · ${it.loadLabel(pm)}", ActionKind.SETTINGS, StorageManager.ACTION_MANAGE_STORAGE, it.activityInfo.packageName)
+        }
+    }
+    /** Storage page overflow menu: cleaners first, then the settings screens about storage. */
+    fun storageMenu(c: Context) = cleaners(c) + storage(c) + memoryCard(c) + allApps(c)
     fun nightLight(c: Context) = listOfNotNull(settings(c, "Night light", Settings.ACTION_NIGHT_DISPLAY_SETTINGS))
     fun cast(c: Context) = listOfNotNull(settings(c, "Cast settings", Settings.ACTION_CAST_SETTINGS))
     fun usageAccess(c: Context) = listOfNotNull(settings(c, "Usage access", Settings.ACTION_USAGE_ACCESS_SETTINGS))

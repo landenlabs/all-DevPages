@@ -49,6 +49,8 @@ class InfoContent(
     val header: (@Composable () -> Unit)? = null,
     /** Multi-select on rows that have [InfoNode.selectKey], one entry per batch action (pro builds). */
     val selections: List<RowSelection> = emptyList(),
+    /** Extra overflow-menu entries that open system apps / settings screens for this page. */
+    val pageActions: (Context) -> List<NodeAction> = { emptyList() },
 ) : PageContent
 
 /**
