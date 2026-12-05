@@ -7,6 +7,7 @@ coreKtx = "1.19.1"
 lifecycle = "2.11.1"
 adaptive = "1.3.0"
 coroutines = "1.11.0"
+fragment = "1.9.1"
 junit = "4.13.2"
 firebaseBom = "35.2.0"
 googleServices = "4.6.0"
@@ -29,6 +30,8 @@ adaptive = { group = "androidx.compose.material3.adaptive", name = "adaptive", v
 adaptive-layout = { group = "androidx.compose.material3.adaptive", name = "adaptive-layout", version.ref = "adaptive" }
 adaptive-navigation = { group = "androidx.compose.material3.adaptive", name = "adaptive-navigation", version.ref = "adaptive" }
 kotlinx-coroutines-android = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-android", version.ref = "coroutines" }
+# Pinned: play-services-base (via firebase-analytics) pulls fragment 1.1.0, which Play Console rejects as outdated.
+androidx-fragment = { group = "androidx.fragment", name = "fragment", version.ref = "fragment" }
 
 junit = { group = "junit", name = "junit", version.ref = "junit" }
 firebase-bom = { group = "com.google.firebase", name = "firebase-bom", version.ref = "firebaseBom" }

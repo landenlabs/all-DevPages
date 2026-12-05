@@ -147,6 +147,7 @@ dependencies {
     implementation(libs.androidx.lifecycle.runtime.compose)
     implementation(libs.androidx.lifecycle.viewmodel.compose)
     implementation(libs.kotlinx.coroutines.android)
+    implementation(libs.androidx.fragment)  // override outdated transitive 1.1.0 from play-services-base
 
     implementation(platform(libs.compose.bom))
     implementation(libs.compose.ui)
