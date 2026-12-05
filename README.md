@@ -3,8 +3,8 @@
 <table border="0">
   <tr>
     <td>
-      <!-- VERSION -->v6.11.27<br>
-      <!-- DATE -->28-Nov-2026<br>
+      <!-- VERSION -->v6.12.05<br>
+      <!-- DATE -->05-Dec-2026<br>
       Android (Kotlin + Compose)<br>
       <a href="https://github.com/landenlabs/all-DevPages">Repo</a>
     </td>

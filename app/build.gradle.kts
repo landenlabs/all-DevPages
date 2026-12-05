@@ -27,8 +27,8 @@ android {
         minSdk = 26
         targetSdk = 36
         // Version is set by common/set-version.bash (versionCode = M*10000 + mm*100 + pp).
-        versionCode = 61127
-        versionName = "6.11.27"
+        versionCode = 61205
+        versionName = "6.12.05"
         buildConfigField("boolean", "FIREBASE_CONFIGURED", hasFirebaseConfig.toString())
     }
 
